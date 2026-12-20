@@ -1,0 +1,56 @@
+name: Validate hosted media
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/check-hosting.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check original files against their HTTPS responses
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from concurrent.futures import ThreadPoolExecutor
+          import urllib.request, time
+          root = 'https://www.philosophyofintelligence.life/music-video/'
+          def check(path):
+              for attempt in range(4):
+                  try:
+                      with urllib.request.urlopen(root + path.as_posix(), timeout=30) as reply:
+                          assert reply.status == 200
+                          assert reply.read() == path.read_bytes()
+                          kind = reply.headers.get_content_type()
+                      if path.suffix == '.mp3':
+                          assert kind == 'audio/mpeg', kind
+                          req = urllib.request.Request(root + path.as_posix(), headers={'Range':'bytes=4096-8191'})
+                          with urllib.request.urlopen(req, timeout=30) as part:
+                              assert part.status == 206 and part.read() == path.read_bytes()[4096:8192]
+                      if path.suffix == '.webp': assert kind == 'image/webp', kind
+                      return path.stat().st_size
+                  except Exception as error:
+                      print(path, error, flush=True)
+                      if attempt == 3: raise
+                      time.sleep(5 * (attempt + 1))
+          files = sorted(p for p in Path('assets').rglob('*') if p.is_file())
+          with ThreadPoolExecutor(max_workers=5) as pool:
+              sizes = list(pool.map(check, files))
+          assert len(sizes) == 105
+          print('Verified', len(sizes), 'files,', sum(sizes), 'bytes, including MP3 range requests')
+          PY
+      - name: Retain the two checked source tracks for the migration test
+        uses: actions/upload-artifact@v4
+        with:
+          name: audio-verification
+          path: assets/*.mp3
+          retention-days: 1
+          compression-level: 0
