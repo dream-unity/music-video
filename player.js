@@ -1,4 +1,4 @@
-// True Nature • The Returning Tide
+// True Nature • The Living Shore
 // One deferred script keeps the artwork, controls and synchronized film together.
 // The host preloads just one print. No iframe, cross-origin fetch or extra player.
 (() => {
@@ -38,6 +38,20 @@
         <span>True Nature</span>
       </button>
       <span class="nature-clock">4:37</span>
+      <div class="nature-tools">
+        <button type="button" class="nature-cc" title="Show lyrics" aria-label="Lyrics" aria-pressed="false">
+          <svg width="21" height="17" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <rect x="1" y="2" width="20" height="14" rx="2"/>
+            <path d="M9.5 7a3 3 0 1 0 0 4m7.3-4a3 3 0 1 0 0 4"/>
+          </svg>
+        </button>
+        <button type="button" class="nature-size" title="Full screen" aria-label="Full screen" aria-pressed="false">
+          <svg width="19" height="18" viewBox="0 0 20 19" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
+            <path class="enter-corners" d="M2 7V2h5m6 0h5v5m0 5v5h-5m-6 0H2v-5"/>
+            <path class="exit-corners" d="M7 2v5H2m16 0h-5V2m0 15v-5h5M2 12h5v5"/>
+          </svg>
+        </button>
+      </div>
       <div class="nature-track">
         <svg viewBox="0 0 216 24" preserveAspectRatio="none" aria-hidden="true"><path stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M1 9v6M4 9v6M7 9v6M10 9v6M13 8v8M16 8v8M19 9v6M22 7v10M25 8v8M28 8v8M31 8v8M34 6v12M37 6v12M40 6v12M43 7v10M46 5v14M49 6v12M52 6v12M55 6v12M58 5v14M61 6v12M64 4v16M67 4v16M70 4v16M73 4v16M76 6v12M79 5v14M82 5v14M85 6v12M88 6v12M91 5v14M94 6v12M97 6v12M100 5v14M103 4v16M106 3v18M109 5v14M112 2v20M115 1v22M118 3v18M121 4v16M124 4v16M127 4v16M130 3v18M133 3v18M136 1v22M139 2v20M142 4v16M145 3v18M148 1v22M151 8v8M154 8v8M157 8v8M160 6v12M163 6v12M166 5v14M169 3v18M172 5v14M175 7v10M178 7v10M181 7v10M184 3v18M187 3v18M190 3v18M193 1v22M196 3v18M199 3v18M202 1v22M205 2v20M208 8v8M211 7v10M214 9v6"/></svg>
         <input type="range" aria-label="Seek in True Nature" min="0" max="276.67" value="0" step="0.1">
@@ -166,6 +180,58 @@ body.pwa-offline #site-music-panel { display: none !important; }
   .nature-motion-choice input {accent-color:#665742;width:17px;height:17px;margin:0}
 }
 @media(max-width:310px){.music-player-window .nature-play[aria-busy="true"] ~ .nature-clock {font-size:0}}
+.music-player-window .nature-play span {font-size:20px}
+.music-player-window .nature-clock {right:10px}
+.music-player-window .nature-play[aria-busy="true"] ~ .nature-clock {font-size:0}
+.music-player-window .nature-play[aria-busy="true"] ~ .nature-clock::after {content:"…";font-size:14px}
+.nature-tools {position:absolute;right:44px;top:0;display:flex}
+.nature-tools button {
+  width:32px;height:41px;display:grid;place-items:center;padding:0;border:none;
+  border-radius:5px;background:none;color:#665239;cursor:pointer;touch-action:manipulation;
+}
+.nature-tools button:is(:hover,:focus-visible),.nature-tools button[aria-pressed=true] {color:#3a2711;background:#80501a20}
+.nature-tools button:focus-visible {outline:2px solid currentColor;outline-offset:-3px}
+.nature-size:not([aria-pressed=true]) .exit-corners,.nature-size[aria-pressed=true] .enter-corners {display:none}
+.nature-lyric:not([hidden]) {
+  position:relative;display:grid;place-items:center;text-align:center;
+  padding-inline:8px;min-height:2em;color:#3f301d;line-height:1.18;
+  font:italic clamp(16px,2.1vw,26px)/1.15 var(--serif);text-shadow:0 0 7px #fff8ed;
+}
+.coast-stack.with-lyrics .coast-scene {aspect-ratio:1819 / 676; padding-bottom:0;margin:0}
+.coast-stack.with-lyrics #site-music-panel {margin-top:3px}
+html.nature-open {overflow:hidden}
+.coast-hero.nature-theatre {
+  position:fixed;z-index:9999;inset:0;display:grid;place-items:center;
+  width:100%;height:100%;overflow:auto;overscroll-behavior:contain;background:#110f0d;
+}
+.nature-theatre .coast-stack {
+  --dock:98px;
+  width:min(100%,calc((100vh - var(--dock)) * 2.689));
+  width:min(100%,calc((100dvh - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px) - var(--dock)) * 2.689));
+  min-width:min(100%,305px);padding:0;
+}
+.nature-theatre .coast-stack.with-lyrics {--dock:154px}
+.nature-theatre .coast-stack .coast-scene {aspect-ratio:1819/676; padding:0; margin:0; mask-image:none; -webkit-mask-image:none}
+.nature-theatre .coast-film {mask-image:none;-webkit-mask-image:none}
+.nature-theatre .coast-frame {background:#f3e9d4}
+.nature-theatre .coast-stack #site-music-panel:not([hidden]) {display:block!important;margin:9px auto;width:min(316px,98%)}
+.nature-theatre .music-player-window {background:#eee3ce}
+.nature-theatre .nature-lyric {color:#f7edd8;text-shadow:none}
+@media(max-width:335px){
+  .music-player-window .nature-play span {font-size:17px;left:78px}
+  .nature-tools {right:38px}
+  .nature-tools button {width:29px}
+  .music-player-window .nature-clock {right:6px;font-size:12px}
+}
+@media(max-width:282px){
+  .music-player-window .nature-play span {font-size:15px;left:74px}
+  .nature-tools {right:1px}
+  .music-player-window .nature-clock {display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .nature-theatre .coast-stack {--dock:144px}
+  .nature-theatre .coast-stack.with-lyrics {--dock:202px}
+}
 @media print { .site-music { display: none; } }
 `;
 
@@ -560,22 +626,50 @@ body.pwa-offline #site-music-panel { display: none !important; }
     const frame = document.querySelector('.coast-frame');
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const net = navigator.connection;
-    const limited = net?.saveData || /(?:2g|3g)$/.test(net?.effectiveType) || net?.downlink < 3;
+    const constrained = () => Boolean(net?.saveData || /(?:2g|3g)$/.test(net?.effectiveType) || net?.downlink < 3.6);
+    let limited = constrained();
     // Keep the playlist, decoder header and every frame on the same film revision.
-    const filmRoot = 'music-video/assets/film/7abed4cc6a4d/';
+    const filmRoot = 'music-video/assets/film/9a76a60ea801/';
     const duration = 6640/24, end = 46;
     const part = t => t < 2 ? 0 : Math.min(end, 1 + Math.floor((t-2)/6));
     const start = i => i === 0 ? 0 : 2 + (i-1)*6;
     const filename = i => String(i).padStart(2,'0') + '.m4s';
     let audio, choice, film, track, visible=true, away=false, engaged=false;
-    // Physical pixels matter for tablets and phones with dense screens.
-    const preferWide = innerWidth * (window.devicePixelRatio || 1) > 864 && !limited;
-    let small=!preferWide, blocked=false, denied=false;
+    // Keep the decoder capability and transfer budget in step with the
+    // two encodes. Level 4.0 is required for 1920 × 714 at 24 fps.
+    const codec = {small:'video/mp4; codecs="avc1.64001e"',wide:'video/mp4; codecs="avc1.640028"'};
+    const supported = type => window.MediaSource?.isTypeSupported?.(type);
+    const wideSupported = !window.MediaSource || supported(codec.wide);
+    const preferWide = () => wideSupported && !limited && innerWidth * (window.devicePixelRatio || 1) > 864;
+    let small=!preferWide(), blocked=false, denied=false;
     // Keep both small, zero-origin decoder headers in the page. No extra
     // round trip on Play, a seek, or a change of resolution.
-    const headers = {"small":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzdtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACOnRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAADYAAAAUIAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAaZtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADAAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFRbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEXN0YmwAAADFc3RzZAAAAAAAAAABAAAAtWF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAADYAFCAEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA7YXZjQwFkAB7/4QAeZ2QAHqzZQNgr+IwFqBAQCgAAAwACAAADAGAeLFssAQAGaOvhssiw/fj4AAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAABt3QABt3QAAAAAAAAABBzdHRzAAAAAAAAAAAAAAAQc3RzYwAAAAAAAAAAAAAAFHN0c3oAAAAAAAAAAAAAAAAAAAAQc3RjbwAAAAAAAAAAAAAAKG12ZXgAAAAgdHJleAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAAAAAGF1ZHRhAAAAWW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAAAQAAAABMYXZmNjEuNy4xMDM=","wide":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzZtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACOXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAFoAAAAhgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAaVtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADAAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFQbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEHN0YmwAAADEc3RzZAAAAAAAAAABAAAAtGF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAFoAIYAEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA6YXZjQwFkAB//4QAdZ2QAH6zZQFoEX5cBagQEAoAAAAMAgAAAGAeMGMsBAAZo6+GyyLD9+PgAAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AATiAAATiAAAAAAAAAAAEHN0dHMAAAAAAAAAAAAAABBzdHNjAAAAAAAAAAAAAAAUc3RzegAAAAAAAAAAAAAAAAAAABBzdGNvAAAAAAAAAAAAAAAobXZleAAAACB0cmV4AAAAAAAAAAEAAAABAAAAAAAAAAAAAAAAAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2MS43LjEwMw=="};
+    const headers = {"wide":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzVtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACOHRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAHgAAAAsoAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAaRtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADAAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFPbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABD3N0YmwAAADDc3RzZAAAAAAAAAABAAAAs2F2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAHgALKAEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA5YXZjQwFkACj/4QAdZ2QAKKzZQHgFv5MBagQEAoAAAAMAgAAAGAeMGMsBAAVo6uyyLP34+AAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAB6EgADDUAAApMuAAAAAQc3R0cwAAAAAAAAAAAAAAEHN0c2MAAAAAAAAAAAAAABRzdHN6AAAAAAAAAAAAAAAAAAAAEHN0Y28AAAAAAAAAAAAAAChtdmV4AAAAIHRyZXgAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAAABhdWR0YQAAAFltZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAACxpbHN0AAAAJKl0b28AAAAcZGF0YQAAAAEAAAAATGF2ZjYxLjcuMTAz","small":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzZtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACOXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAADYAAAAUIAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAaVtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADAAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFQbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEHN0YmwAAADEc3RzZAAAAAAAAAABAAAAtGF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAADYAFCAEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA6YXZjQwFkAB7/4QAeZ2QAHqzZQNgr+IwFqBAQCgAAAwACAAADAGAeLFssAQAFaOrssiz9+PgAAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAHBOAAKEiAACD1gAAAAEHN0dHMAAAAAAAAAAAAAABBzdHNjAAAAAAAAAAAAAAAUc3RzegAAAAAAAAAAAAAAAAAAABBzdGNvAAAAAAAAAAAAAAAobXZleAAAACB0cmV4AAAAAAAAAAEAAAABAAAAAAAAAAAAAAAAAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2MS43LjEwMw=="};
     const initBytes = size => Uint8Array.from(atob(headers[size]), ch=>ch.charCodeAt(0));
     let align=true, lastJump=-Infinity, lastTrim=0, running=false, stopped=false;
+    // Decode work grows with the distance from the fragment's keyframe.
+    // Learn the cost from completed running seeks only. Paused frame
+    // inspection, cold starts and stalls always use the exact soundtrack time.
+    const decoding = new Map();
+    let sample=null, playingSeek=false;
+    function measuredSeek() {
+      const job=sample;
+      sample=null;
+      if(!job || track!==job.track || !animate() || !show() || film.seeking ||
+          Math.abs(film.currentTime-job.target)>.05 || film.videoWidth!==job.width) return;
+      const spent=position()-job.start;
+      if(spent<0 || spent>.60 || job.distance<.65) return;
+      const cost=Math.min(.105,spent/(job.distance+.25));
+      const previous=decoding.get(job.width);
+      decoding.set(job.width,previous==null?cost:.58*previous+.42*cost);
+      trimRate(spent-(job.target-job.start));
+    }
+    function trimRate(drift) {
+      const speed=audio.playbackRate || 1;
+      const limit=Math.abs(drift) > .115 ? .14 : .08;
+      const rate=speed+(Math.abs(drift)<.025?0:Math.max(-limit,Math.min(limit,drift*1.17)));
+      if(Math.abs(rate-film.playbackRate)>.007)film.playbackRate=rate;
+    }
     const allowed = () => !motion?.matches || choice?.checked;
     const inView = () => visible && !away && !document.hidden && !home.hidden &&
       !document.documentElement.classList.contains('opening-practice');
@@ -589,6 +683,7 @@ body.pwa-offline #site-music-panel { display: none !important; }
       return false;
     }
     function sleep(reset=false) {
+      sample=null;
       if (film && !film.paused) film.pause();
       if (reset) frame.classList.remove('filming','first-swell');
       else frame.classList.remove('first-swell');
@@ -631,9 +726,10 @@ body.pwa-offline #site-music-panel { display: none !important; }
     // Each part starts on a keyframe with its original presentation time.
     async function readPart(s, file, controller) {
       if (!['small','wide'].includes(s.size) || !/^\d{2}\.m4s$/.test(file)) throw Error('Invalid film asset');
+      const urgent=engaged && animate() && !limited && start(parseInt(file,10)) <= position()+2;
       const response = await fetch(filmRoot + s.size + '/' + file, {
         signal:controller.signal, credentials:'same-origin', mode:'same-origin',
-        cache:'force-cache', priority:'low', redirect:'error'
+        cache:'force-cache', priority:urgent?'auto':'low', redirect:'error'
       });
       if (!response.ok) throw Error('Film unavailable');
       return response;
@@ -657,8 +753,12 @@ body.pwa-offline #site-music-panel { display: none !important; }
           start(i)>position()+8 || contains(s.buffer.buffered,start(i)+.10)) return;
       const controller=new AbortController();
       const began=performance.now();
-      const response=readPart(s,filename(i),controller).catch(()=>null);
-      s.next={i,controller,response,began};
+      const next={i,controller,began};
+      next.response=readPart(s,filename(i),controller).then(response=>{
+        next.arrived=performance.now();
+        return response;
+      },()=>null);
+      s.next=next;
     }
     // Feed complete chunks to MSE as they arrive, in order. Waiting for
     // a full six-second transfer before decoding starves the opening shot.
@@ -689,6 +789,7 @@ body.pwa-offline #site-music-panel { display: none !important; }
         if (!current()) return;
         s.headerWait=null;
         if (!response) throw Error('Missing film segment');
+        const expected=Number(response.headers?.get('Content-Length'));
         const reader=response.body?.getReader?.();
         let block=new Uint8Array((header?.byteLength || 0) + 65536);
         let n=0, total=0, firstBytes=0, sampleTime;
@@ -710,9 +811,19 @@ body.pwa-offline #site-music-panel { display: none !important; }
           // Measure delivery after the first packet, on every segment.
           // A fast opening is no guarantee that bandwidth will hold.
           if (s.size==='wide' && firstBytes && !done && total>firstBytes && total>=32768) {
-            const elapsed=performance.now()-sampleTime;
+            const now=performance.now(), elapsed=now-sampleTime;
             const initial=i===0 && !s.initialised;
-            if (elapsed>(initial?110:500) && total-firstBytes<elapsed*(initial?223:202)) {
+            // When the next shot is also receiving bytes the first one
+            // may get half the link. Count only the actual overlap, not
+            // the time spent waiting on the other request's headers.
+            const overlap=now-Math.max(sampleTime,s.next?.arrived??now);
+            const budget=(elapsed-.5*overlap)*(initial?450:407);
+            // Allow 3.6 Mbps for the opening and 3.25 Mbps in steady
+            // playback. Do not restart a nearly completed transfer because
+            // a single delayed packet made the average dip below target.
+            const remaining=expected-total;
+            const nearEnd=remaining>=0 && remaining<131072 && total>=131072;
+            if (!nearEnd && elapsed>(initial?125:550) && total-firstBytes<budget) {
               // If even a compact opening would arrive after the two-second
               // cut, use that round trip to fetch the first playable shot.
               // Keep the moving print and the uninterrupted audio in front.
@@ -737,9 +848,9 @@ body.pwa-offline #site-music-panel { display: none !important; }
         s.errors=0;
         // Promote only after repeated fast transfers with twelve seconds
         // of headroom. Include request latency in the upgrade estimate.
-        if (s.size==='small' && preferWide && !s.next && animate()) {
+        if (s.size==='small' && preferWide() && !s.next && animate()) {
           const now=performance.now();
-          s.fast=total>350*(now-began) ? s.fast+1 : 0;
+          s.fast=total>560*(now-began) ? s.fast+1 : 0;
           if (s.fast>=3 && now-s.changedAt>10000 && contains(b.buffered,position()+12) &&
               selectSize(s,'wide')) return;
         }
@@ -761,14 +872,23 @@ body.pwa-offline #site-music-panel { display: none !important; }
       if (current || !animate()) s.joinAtTwo=false;
       let i=s.joinAtTwo ? 1 : current;
       const ahead = !engaged || !animate() ? 0 : limited ? 9 : 15;
-      while (i<=end && !s.partial.has(i) && contains(b.buffered,start(i)+.10)) i++;
+      const ranges=b.buffered;
+      while (i<=end && !s.partial.has(i) && contains(ranges,start(i)+.10)) i++;
       if (i>end || (i>current && start(i)>t+ahead)) return;
       // Keep the complete opening on disk in the browser cache, and a
       // bounded working set in the video decoder. Seek directly across gaps.
-      if (b.buffered.length && b.buffered.start(0)<t-35 && current>4) {
+      if (ranges.length && ranges.start(0)<t-35 && current>4) {
         b.remove(0,start(current-4));
         return;
       }
+      // Backward scrubs can otherwise leave several disconnected HD
+      // ranges in mobile memory. Trim only on complete key boundaries.
+      const future=start(current+6);
+      if (ranges.length && future<duration && ranges.end(ranges.length-1)>future+.01) {
+        b.remove(future,duration);
+        return;
+      }
+      if (!preferWide() && s.size==='wide' && selectSize(s,'small')) return;
       if (s.next && s.next.i!==i) {s.next.controller.abort();s.next=null;}
       const controller=s.next?.controller || new AbortController();
       s.pending=controller;
@@ -788,12 +908,16 @@ body.pwa-offline #site-music-panel { display: none !important; }
         for (const name of ['loadedmetadata','loadeddata','canplay','seeked','playing']) {
           film.addEventListener(name,update);
         }
+        film.addEventListener('seeked',measuredSeek);
         film.addEventListener('waiting',()=>{
-          if (!track?.buffer || !engaged || !animate() || film.seeking || align ||
+          if (!track || !engaged || !animate() || film.seeking || align ||
               !frame.classList.contains('filming') || contains(film.buffered,film.currentTime+.15)) return;
           // With the last frames buffered there is no further segment.
           // A seek here can flash an earlier frame under the final note.
           if (film.currentTime>duration-.2 && contains(film.buffered,duration-.04)) return;
+          // On native HLS the browser controls the fetch. Wait for the
+          // decoder to become ready, then rejoin at the current lyric.
+          if (track.native) {track.starved=true;return;}
           // A starved decoder must resume at the current lyric. It must
           // not run stale frames for several seconds before jumping ahead.
           sleep();
@@ -802,11 +926,11 @@ body.pwa-offline #site-music-panel { display: none !important; }
         film.addEventListener('error',()=>{if (track && film.error) fallback(track);});
         frame.append(film);
       }
-      const mime=small ? 'video/mp4; codecs="avc1.64001e"' : 'video/mp4; codecs="avc1.64001f"';
+      const mime=small ? codec.small : codec.wide;
       const s=track={size:small?'small':'wide',initialised:false,errors:0,partial:new Set(),
         changedAt:performance.now(),fast:0,retarget:false};
       film.preload='auto';
-      if (native || !window.MediaSource?.isTypeSupported(mime)) {
+      if (native || !supported(mime)) {
         if (!film.canPlayType('application/vnd.apple.mpegurl')) {stopped=true;return;}
         s.native=true;
         film.src=filmRoot+(small?'small/index.m3u8?v=2':'adaptive.m3u8');
@@ -875,16 +999,37 @@ body.pwa-offline #site-music-panel { display: none !important; }
         if (s.native && animate()) run();
         return;
       }
+      if (s.starved) {
+        if (!align && film.readyState<3) return;
+        s.starved=false;
+        align=true;
+      }
       const difference=t-film.currentTime;
       // A new user seek can replace an earlier seek to an evicted frame.
       // Only consume the target once, even if seeked is delayed.
       if (align) {
         align=false;
         lastJump=performance.now();
-        if (Math.abs(difference)>.045) {film.currentTime=t;return;}
+        if (film.playbackRate!==(audio.playbackRate||1)) film.playbackRate=audio.playbackRate||1;
+        const scrubbing=playingSeek;
+        playingSeek=false;
+        if (Math.abs(difference)>1/24) {
+          let target=t;
+          if(scrubbing && !s.native && animate() && film.videoWidth && Math.abs(difference)>.7) {
+            const width=film.videoWidth, segment=part(t);
+            const distance=t-start(segment), cost=decoding.get(width)||0;
+            const ahead=Math.min(.31,(distance+.25)*cost/(1-cost));
+            // Do not extrapolate beyond a fragment edge or a buffer gap.
+            if(part(t+ahead)===segment && t+ahead<duration-.35 && contains(s.buffer.buffered,t+ahead+.10))
+              target+=ahead;
+            sample={track:s,width,start:t,target,distance:target-start(segment)};
+          }
+          film.currentTime=target;
+          return;
+        }
       }
       if (film.seeking) return;
-      if (film.readyState>=2) {
+      if (film.readyState>=2 && !frame.classList.contains('filming')) {
         frame.classList.add('filming');
         frame.classList.remove('first-swell');
       }
@@ -898,15 +1043,16 @@ body.pwa-offline #site-music-panel { display: none !important; }
       if (!engaged || !track || !show() || !animate() || film.paused || film.seeking ||
           align || !contains(film.buffered,position())) return;
       const now=performance.now(), drift=position()-film.currentTime;
-      if (Math.abs(drift)>.75 && now-lastJump>4500) {
+      if (Math.abs(drift)>.55 && now-lastJump>2400) {
         lastJump=now;
         film.currentTime=position();
         return;
       }
-      if (film.readyState<3 || now-lastTrim<550) return;
+      if (film.readyState<3 || now-lastTrim<180) return;
       lastTrim=now;
-      const rate=(audio.playbackRate || 1) + (Math.abs(drift)<.085?0:Math.max(-.065,Math.min(.065,drift*.24)));
-      if (Math.abs(rate-film.playbackRate)>.009) film.playbackRate=rate;
+      // Ease small decode delays back to within one film frame, without
+      // seeking or varying the pitch or speed of the actual recording.
+      trimRate(drift);
     }
     function bind(media) {
       if (!media || media===audio || media.id!=='site-song') return;
@@ -914,12 +1060,20 @@ body.pwa-offline #site-music-panel { display: none !important; }
       choice=media.parentElement.querySelector('.nature-motion-choice input');
       choice?.addEventListener('change',update);
       const button=media.parentElement.querySelector('.nature-play');
+      let interested=false;
       const hint=()=>{
-        if (!track && !engaged && !limited && audio.readyState>=2 && show() && window.MediaSource) openStream();
+        interested=true;
+        if (!track && !engaged && !limited && audio.readyState>=2 && show() &&
+            supported(small?codec.small:codec.wide)) openStream();
       };
       button.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse') hint(); });
       button.addEventListener('pointerdown',hint,{passive:true});
       button.addEventListener('focus',hint);
+      for (const name of ['pointerleave','pointercancel','blur']) {
+        button.addEventListener(name,()=>{interested=false;});
+      }
+      // On a cold page, intent can arrive before the first audio packet.
+      audio.addEventListener('loadeddata',()=>{if(interested)hint();});
       function begin(){
         engaged=true;
         if (show() && !frame.classList.contains('filming')) frame.classList.add('first-swell');
@@ -935,6 +1089,7 @@ body.pwa-offline #site-music-panel { display: none !important; }
       audio.addEventListener('playing',()=>{blocked=false;begin();});
       audio.addEventListener('waiting',()=>{blocked=true;sleep();});
       audio.addEventListener('seeking',()=>{
+        playingSeek=!audio.paused && !audio.ended;
         engaged=true;
         if (track) {track.retarget=true;track.joinAtTwo=false;}
         sleep();
@@ -948,6 +1103,15 @@ body.pwa-offline #site-music-panel { display: none !important; }
       if (!audio.paused || audio.currentTime) begin();
     }
     motion?.addEventListener?.('change',update);
+    function refreshBudget() {
+      limited=constrained();
+      if (!track) small=!preferWide();
+      // Existing streams follow the new budget at keyframes. No resize
+      // should reset a running decoder or force a competing download.
+      else if (!preferWide()) track.fast=0;
+    }
+    window.addEventListener('resize',refreshBudget);
+    net?.addEventListener?.('change',refreshBudget);
     document.addEventListener('visibilitychange', update);
     window.addEventListener('pagehide',()=>{away=true;sleep();});
     window.addEventListener('pageshow',()=>{away=false;update();});
@@ -960,6 +1124,95 @@ body.pwa-offline #site-music-panel { display: none !important; }
     if ('MutationObserver' in window) new MutationObserver(update).observe(home,{attributes:true,attributeFilter:['hidden']});
     for(const type of ['play','seeking','loadedmetadata']) document.addEventListener(type,e=>bind(e.target),true);
     bind(document.getElementById('site-song'));
+  }
+
+  // Caption timing follows the song through stalls, scrubs and quality
+  // switches. Only schedule the next boundary, never a separate frame loop.
+  const lines = [[13.12,"I watched the shoreline breathe"],[16.85,"Like it knew my name"],[19.9,"Salt on the wooden rail"],[24,"Rain in the cane"],[27.06,"The gulls cut silver arcs"],[31.08,"Over sleeping stone"],[34.28,"And every root below"],[37.54,"Was learning how to grow"],[40.83,""],[42.88,"Then the water rose"],[45.61,"The reflections meet its eyes"],[49.1,"Pulled the core from my bones"],[50.96,"Laid the light at my feet for me to walk"],[56.33,"True Nature unfolding"],[59.86,"True Nature unfolding"],[63.56,"The seas growing tall"],[66.21,"In wisdom like trees"],[69.86,"oh, true nature"],[72.7,""],[77.1,"oh, true nature"],[79.9,""],[84.6,"True Nature unfolding"],[88.17,"True Nature unfolding"],[91.91,"I bend to the tide"],[94.35,"And it bends me free"],[97.6,""],[105.84,"A river wore the moon"],[109.27,"Like a ring of glass"],[112.64,"I saw the old pine stand"],[115.96,"Watching shadows pass"],[119.32,"The hill kept its silence"],[123.4,"But the moss still sang"],[127.03,"Every wound I hid"],[130.03,"Found a gentler hand"],[134.71,"Then the water rose"],[136.75,"And the sky came near"],[138.56,"Every broken part of me"],[140.63,"Started crystal-clear"],[144.7,""],[148.2,"True Nature unfolding"],[151.75,"True Nature unfolding"],[155.58,"The seas growing tall"],[158.1,"In wisdom like trees"],[162.12,"oh, true nature"],[164.7,""],[169.35,"oh, true nature"],[171.8,""],[176.38,"True Nature unfolding"],[179.85,"True Nature unfolding"],[183.62,"I bend to the tide"],[186.05,"And it bends me free"],[189.45,""],[191.92,"I used to call it loss"],[195.62,"When the flood came in"],[198.76,"Now I see the wide, wild way"],[201.72,"A beginning lives within"],[205.62,"One hand to the driftwood"],[209.18,"One hand to the flame"],[212.43,"The whole world humming low"],[216.56,"Saying I'm the same"],[218.88,"True Nature unfolding"],[222.39,"True Nature unfolding"],[226.24,"The seas growing tall"],[228.98,"In wisdom like trees"],[232.86,"oh, true nature"],[235.4,""],[240.04,"oh, true nature"],[242.6,""],[247.28,"True Nature unfolding"],[250.85,"True Nature unfolding"],[254.78,"I bend to the tide"],[257.21,"And it bends me free"],[261.55,"True Nature unfolding"],[265.09,"True Nature unfolding"],[268.99,"The seas growing tall"],[271.77,"In wisdom like trees"]];
+  function mountViewing() {
+    const stack=host.querySelector('.coast-stack');
+    const stage=host.querySelector('.coast-hero');
+    const player=host.querySelector('#site-music-panel');
+    const caption=document.createElement('div');
+    caption.className='nature-lyric';
+    caption.hidden=true;
+    caption.lang='en';
+    stack.insertBefore(caption,player);
+    let bound=false;
+    function connect() {
+      const song=host.querySelector('audio');
+      if (!song || bound) return;
+      bound=true;
+      const cc=host.querySelector('.nature-cc');
+      const resize=host.querySelector('.nature-size');
+      let enabled=false, alarm, previous='', expanded=false, native=false;
+      function sync(){
+        clearTimeout(alarm);
+        if(!enabled || document.hidden)return;
+        const t=song.currentTime, next=lines.findIndex(line=>line[0]>t);
+        const text=song.ended?'':lines[(next<0?lines.length:next)-1]?.[1]||'';
+        if(text!==previous){caption.textContent=previous=text;}
+        if(!song.paused && !song.seeking && next>=0 && song.readyState>=2){
+          alarm=setTimeout(sync,Math.max(32,1000*(lines[next][0]-t)/(song.playbackRate||1)+4));
+        }
+      }
+      cc.addEventListener('click',()=>{
+        enabled=!enabled;
+        cc.setAttribute('aria-pressed',String(enabled));
+        cc.title=enabled?'Hide lyrics':'Show lyrics';
+        caption.hidden=!enabled;
+        stack.classList.toggle('with-lyrics',enabled);
+        sync();
+      });
+      for(const event of ['play','pause','timeupdate','seeking','seeked','playing','ratechange','ended']){
+        song.addEventListener(event,()=>{if(enabled)sync();});
+      }
+      document.addEventListener('visibilitychange',sync);
+      // The same DOM and decoder stay mounted when entering theatre view.
+      // A fixed stage also works in browsers without element fullscreen.
+      function display(on) {
+        expanded=on;
+        stage.classList.toggle('nature-theatre',on);
+        document.documentElement.classList.toggle('nature-open',on);
+        resize.setAttribute('aria-pressed',String(on));
+        resize.title=on?'Exit full screen':'Full screen';
+        const levels=document.getElementById('stage-path');
+        if(levels)levels.inert=on;
+        if(!on)resize.focus({preventScroll:true});
+      }
+      function close(){
+        if(!expanded)return;
+        if(document.fullscreenElement===stage)document.exitFullscreen().catch(()=>{});
+        native=false;
+        display(false);
+      }
+      resize.addEventListener('click',()=>{
+        if(expanded){close();return;}
+        display(true);
+        if(stage.requestFullscreen && document.fullscreenEnabled) {
+          try {
+            stage.requestFullscreen().catch(()=>{}); // retain the in-page stage
+          } catch {}
+        }
+      });
+      document.addEventListener('fullscreenchange',()=>{
+        if(document.fullscreenElement===stage)native=true;
+        else if(native)close();
+      });
+      document.addEventListener('keydown',e=>{
+        if(!expanded || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey)return;
+        if(e.key==='Escape') {e.preventDefault();close();}
+        else if(e.key===' ' && e.target===document.body) {
+          e.preventDefault();host.querySelector('.nature-play').click();
+        }
+      });
+      for (const event of ['hashchange','pagehide','offline']) window.addEventListener(event,close);
+    }
+    connect();
+    if (!bound && 'MutationObserver' in window) {
+      const watch=new MutationObserver(()=>{connect();if(bound)watch.disconnect();});
+      watch.observe(player,{childList:true,subtree:true});
+    }
   }
 
   // Standalone downloads embed the print alone. They have no streaming code.
@@ -980,13 +1233,14 @@ body.pwa-offline #site-music-panel { display: none !important; }
   mountPrint();
   mountSong();
   mountFilm();
+  mountViewing();
 
   // Display-mode changes must never leave a hidden recording playing.
   const panel = document.getElementById('site-music-panel');
   const modes = ['standalone', 'minimal-ui', 'fullscreen', 'window-controls-overlay']
     .map(mode => window.matchMedia?.('(display-mode: ' + mode + ')'));
   function syncPanel() {
-    const standalone = window.navigator.standalone === true || modes.some(mode => mode?.matches);
+    const standalone = window.navigator.standalone === true || modes.some((mode,i) => mode?.matches && !(i===2 && host.querySelector('.nature-theatre')));
     panel.hidden = standalone || navigator.onLine === false;
     if (standalone) panel.querySelector('audio')?.pause();
   }
@@ -1010,3 +1264,27 @@ body.pwa-offline #site-music-panel { display: none !important; }
   for (const type of ['load','error','loadeddata','pause']) host.addEventListener(type, notify, true);
   notify();
 })();
+
+/* Traveller adapted from Microsoft Rocketbox.
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/

@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eu -o pipefail
+id=$1
+count=480
+start=$((id*count))
+end=$((start+count))
+if [[ $end -gt 6640 ]]; then end=6640; fi
+file=$(printf 'parts/%02d' "$id")
+date '+%T'
+./render "$start" "$end" | ffmpeg -hide_banner -v error -xerror -nostdin -threads 1 -f rawvideo -pix_fmt bgra -s 1920x714 -framerate 24 -i pipe:0 -an -filter_threads 1 -vf 'scale=out_color_matrix=bt709:in_range=full:out_range=tv,format=yuv420p' -colorspace bt709 -color_trc bt709 -color_primaries bt709 -c:v libx264 -threads 1 -preset veryfast -crf 16 -g 48 -keyint_min 24 -maxrate 8200k -bufsize 12300k -video_track_timescale 12288 -y "$file"-tmp.mp4
+test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 "$file"-tmp.mp4)" = $((end-start))
+mv "$file"-tmp.mp4 "$file".mp4
+echo "$(date +%T) encoded part $id"

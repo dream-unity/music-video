@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+mkdir -p parts review
+if [[ -n "${CAIRO_HEADERS:-}" ]]; then
+    cairo=(-I"$CAIRO_HEADERS" -l:libcairo.so.2)
+else
+    read -ra cairo <<<"$(pkg-config --cflags --libs cairo)"
+fi
+g++ -std=c++17 -march=native -Ofast render.cpp "${cairo[@]}" -o render
