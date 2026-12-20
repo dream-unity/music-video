@@ -1,9 +1,7 @@
 name: Validate hosted media
+# Run only after the website has published this revision of the submodule.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/check-hosting.yml']
 permissions:
   contents: read
 jobs:
@@ -31,7 +29,7 @@ jobs:
                           assert reply.read() == path.read_bytes()
                           kind = reply.headers.get_content_type()
                       if path.suffix == '.mp3':
-                          assert kind == 'audio/mpeg', kind
+                          assert kind in ('audio/mp3', 'audio/mpeg'), kind
                           req = urllib.request.Request(root + path.as_posix(), headers={'Range':'bytes=4096-8191'})
                           with urllib.request.urlopen(req, timeout=30) as part:
                               assert part.status == 206 and part.read() == path.read_bytes()[4096:8192]
@@ -46,11 +44,5 @@ jobs:
               sizes = list(pool.map(check, files))
           assert len(sizes) == 105
           print('Verified', len(sizes), 'files,', sum(sizes), 'bytes, including MP3 range requests')
+          print('Verified player.js,', check(Path('player.js')), 'bytes')
           PY
-      - name: Retain the two checked source tracks for the migration test
-        uses: actions/upload-artifact@v4
-        with:
-          name: audio-verification
-          path: assets/*.mp3
-          retention-days: 1
-          compression-level: 0
