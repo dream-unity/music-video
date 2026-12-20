@@ -34,6 +34,7 @@ jobs:
                           with urllib.request.urlopen(req, timeout=30) as part:
                               assert part.status == 206 and part.read() == path.read_bytes()[4096:8192]
                       if path.suffix == '.webp': assert kind == 'image/webp', kind
+                      if path.suffix == '.svg': assert kind == 'image/svg+xml', kind
                       return path.stat().st_size
                   except Exception as error:
                       print(path, error, flush=True)
@@ -42,7 +43,7 @@ jobs:
           files = sorted(p for p in Path('assets').rglob('*') if p.is_file())
           with ThreadPoolExecutor(max_workers=5) as pool:
               sizes = list(pool.map(check, files))
-          assert len(sizes) == 105
+          assert len(sizes) == 106
           print('Verified', len(sizes), 'files,', sum(sizes), 'bytes, including MP3 range requests')
           print('Verified player.js,', check(Path('player.js')), 'bytes')
           PY
