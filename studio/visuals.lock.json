@@ -1,0 +1,52 @@
+{
+  "environment": {
+    "commit": "f1656fa4098782fded19f39de558971671daeaa4",
+    "files": [
+      "assets/coast-1819.webp",
+      "assets/coast-858.webp",
+      "studio/.gitattributes",
+      "studio/draft/coast.png",
+      "studio/draft/common.hpp",
+      "studio/draft/cover",
+      "studio/draft/daylight.h",
+      "studio/draft/epoch0.png",
+      "studio/draft/epoch1.png",
+      "studio/draft/epoch2.png",
+      "studio/draft/fern.png",
+      "studio/draft/fronts.hpp",
+      "studio/draft/lens.h",
+      "studio/draft/light.hpp",
+      "studio/draft/plants.hpp",
+      "studio/draft/print.hpp",
+      "studio/draft/stone.png",
+      "studio/draft/water.h",
+      "studio/draft/world.hpp",
+      "studio/night/stars.gray"
+    ]
+  },
+  "life": {
+    "commit": "33e1a6a4b3dd5d8d1718208acd10ba905599aa34",
+    "files": [
+      "studio/draft/fauna.h",
+      "studio/draft/fauna/creatures.png",
+      "studio/draft/flight.h"
+    ]
+  },
+  "evolution": {
+    "commit": "da9734b5d5b5c9c255efc24c9b6ee929cb86c060",
+    "files": [
+      "studio/draft/check-motion.cpp",
+      "studio/draft/compile",
+      "studio/draft/echo/lineage.png",
+      "studio/draft/harbor.png",
+      "studio/draft/lineage.hpp",
+      "studio/draft/meeting.hpp",
+      "studio/draft/passage.hpp",
+      "studio/draft/relics.hpp",
+      "studio/draft/render.cpp",
+      "studio/draft/story.hpp",
+      "studio/draft/trace.hpp",
+      "studio/draft/wisdom.h"
+    ]
+  }
+}

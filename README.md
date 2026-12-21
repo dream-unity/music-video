@@ -21,6 +21,18 @@ All four show the same 121∶45 panorama. The 1920-wide versions use a 121∶80 
 - The standard MP3 stream uses 128 kbps. On slow connections the 80 kbps stream shares the link with video in short byte ranges where the browser supports MP3 MediaSource. The first audio append may wait up to 1.5 seconds for the opening picture. The player retains a native path and an ordinary download for servers rejecting range requests.
 - At 500 kbps the lightest film and recording target about 375 kbps together, leaving some room for timing and transport overhead. That is a design budget. Link speed, device decoding and server latency all matter. When a link cannot sustain the film or a decoder is unavailable, 80 full-height prints follow the lyrics and interludes with dissolves. These are a fallback with limited motion. The motion preference takes precedence.
 
+## Visual source
+
+The three linked repositories contain the authoring code and original artwork. The player serves the finished film, posters, recovery frames and audio together on the website. A visitor never has to fetch source files from GitHub.
+
+| Repository | What to edit |
+| --- | --- |
+| [Environment](https://github.com/dream-unity/music-video-environment) | Landscape, sea, light, weather, plants and camera projection |
+| [Life](https://github.com/dream-unity/music-video-life) | Animal artwork, motion and flight |
+| [Evolution](https://github.com/dream-unity/music-video-evolution) | Scene composition, visual timeline, human history and the finale |
+
+To rebuild the exact source combination, run `python3 studio/assemble.py ../shore-build` from this checkout. The [source lock](studio/visuals.lock.json) records the three commits and their file inventories. New commits in the source repositories take effect only when explicitly selected and rendered.
+
 ## Build and verify
 
 The [studio notes](studio/README.md) cover the animation, recording cues, motion tests and release process. Run `node --test tests/*.test.cjs` in this checkout.

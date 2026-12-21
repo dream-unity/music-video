@@ -24,29 +24,34 @@ The chronology compresses deep time poetically. Marine life, dinosaurs and the h
 
 ## Rebuild the film
 
-Place this studio directory in a checkout of music-video beside its existing assets directory. The master uses assets/true-nature.mp3 and the player uses assets/parchment-texture.svg. Use a Linux system with Bash, a C++17 compiler, Cairo development headers, pkg-config, Node 20 or newer, FFmpeg with libx264 and libwebp and ffprobe. Run from studio.
+Use Linux with Git, Python 3.9 or newer, Bash, a C++17 compiler, Cairo development headers, pkg-config, Node 22, FFmpeg with libx264, libwebp and libaom, and ffprobe. Start in the music-video repository root. Choose a new directory outside the checkout. Its parent must exist.
+
+The assembly script fetches three exact commits, checks their file inventories and combines them with a copy of the recording, timing sheets and release tools. It rejects incomplete source trees and overlapping paths. The render workspace is disposable. Make permanent edits in the [source repositories](../README.md#visual-source). Update the appropriate commit in `studio/visuals.lock.json` and its file list if paths changed. Assemble into a fresh directory and run the motion and playback checks before releasing.
 
 ```bash
-cd draft
+python3 studio/assemble.py ../shore-build
+cd ../shore-build/studio/draft
 ./compile
 ./render -s 0 20.5 36.4 92.8 124.6 143.4 210.4 267.6 274
-g++ -O2 -std=c++17 check-motion.cpp $(pkg-config --cflags --libs cairo) -o /tmp/check-motion
-/tmp/check-motion
+g++ -O2 -std=c++17 check-motion.cpp $(pkg-config --cflags --libs cairo) -o check-motion
+./check-motion
 seq 0 13 | xargs -n 1 -P 4 ./encode
 ./mux
 cd ..
 node test.cjs
 ```
 
-Frame ranges can be rendered independently. Each unit has 600 frames except the last one, which has 500. The full MP4 and self-contained HTML appear in draft. These commands leave the public player, published assets and deployment configuration alone. To regenerate the three WebP images in the assets directory separately, run `./cover` in draft after compiling. This updates the player’s embedded preview and both print hashes. Regenerate the host links separately.
+Frame ranges can be rendered independently. Each unit has 600 frames except the last one, which has 500. The full MP4 and self-contained HTML appear in draft. These commands leave the public player, published assets and deployment configuration alone. Run `./cover` in the assembled draft after compiling to regenerate the two full-height AVIFs, their WebP alternatives, preview and embedded backup. This updates the build copy of `player.js`. If publishing new artwork, transfer only the five generated covers (`coast-hd.avif`, `coast-economy.avif`, `coast-2904.webp`, `coast-2904-light.webp`, `coast-preview.webp`) and the corresponding player changes to music-video before staging. Keep the two source prints in Environment.
 
-Use `./cover` in `draft` to rebuild both full-height AVIFs, their WebP alternatives and the embedded preview from the same projection. The constrained connection path depends on a 48 kHz constant-rate MP3 with 240-byte frames and a Xing header. Recreate it from the repository root with the following command. Recheck byte counts, frame offsets and duration after changing encoders.
+The constrained connection path depends on a 48 kHz constant-rate MP3 with 240-byte frames and a Xing header. Recreate it from the repository root with the following command. Recheck byte counts, frame offsets and duration after changing encoders.
 
 ```bash
 ffmpeg -i assets/true-nature.mp3 -map 0:a:0 -map_metadata -1 -metadata title='True Nature' -vn -c:a libmp3lame -compression_level 0 -b:a 80k -joint_stereo 1 -ar 48000 -ac 2 -write_xing 1 -threads 1 assets/true-nature-lite.mp3
 ```
 
 ## Editing
+
+The paths below are relative to the assembled studio. The locked file list identifies which repository owns each file.
 
 - The timing sheets drive subtitles, lyric highlighting and seek points. The online player embeds the line starts and the instrumental breaks from the same score. The website tests compare the caption arrays with the source. Adjust the pose and scene timings as well when changing the recording.
 - `draft/relics.hpp` draws material traces of habitation. `draft/lineage.hpp` sequences the four profiles. `draft/meeting.hpp` models the hands with joints and depth-tested surfaces. Their common contact point is the origin of the branching in `draft/wisdom.h`.
@@ -58,10 +63,10 @@ ffmpeg -i assets/true-nature.mp3 -map 0:a:0 -map_metadata -1 -metadata title='Tr
 
 The motion test checks all 8,300 camera positions, the 194 profile frames, the timing and travel of the fingertips, 290 frames of contact and selected weather cues. It measures the marine opacity gradient using two neutral reference fields, separating the edge from the engraved waves.
 
-To check the website player privately, run the following command from the studio directory in a full music-video checkout with Python 3, FFmpeg 7, Node 22 and Chrome installed.
+To check the website player privately, run the following command from the root of the original music-video checkout with Python 3, FFmpeg 7, Node 22 and Chrome installed.
 
 ```bash
-CHROME_BIN=/path/to/chrome python3 stage-player.py draft/True-Nature-The-Living-Shore.mp4
+CHROME_BIN=/path/to/chrome python3 studio/stage-player.py ../shore-build/studio/draft/True-Nature-The-Living-Shore.mp4
 ```
 
 The script creates an isolated copy of the existing player and builds four streams. It checks all 47 transfers and 139 seek points per stream, both formats of all 80 recovery prints and the three audio durations. It opens the temporary player locally in Chrome. The temporary copy is removed afterward unless the command includes `--keep`. The script has no deployment step.
