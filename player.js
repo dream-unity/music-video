@@ -1009,6 +1009,25 @@ html.nature-open {overflow:hidden}
             // the remaining transfer will overrun the current buffer.
             const runway=Math.max(0,start(i)-position());
             const late=!expected || remaining/bytesPerMs>Math.max(0,runway-.75)*1000;
+            // Two seconds is the entire opening. When the song and movie
+            // share a slow cold connection, the first shot can finish after
+            // its deadline. Start buffering the next independent group now
+            // instead of spending the following verse catching up.
+            if (initial && elapsed>300 && !nearEnd && !s.next && !b.updating &&
+                animate() && !playingSeek && position()>.25 && position()<2 &&
+                !frame.classList.contains('filming') && bytesPerMs<510 &&
+                !contains(b.buffered,position()+.1)) {
+              // Two seconds of the compact track at its 2.7 Mbps target.
+              const openingBytes=2700000*2/8;
+              const need=s.size==='wide'?openingBytes:(expected||openingBytes)-total;
+              if (need>0 && position()+need/bytesPerMs/1000>1.68) {
+                s.joinAt=1;
+                if (s.size==='wide' && selectSize(s,'small')) return;
+                interrupt(s);
+                fill(s);
+                return;
+              }
+            }
             if (s.size==='wide' && !nearEnd && elapsed>(initial?330:800) && bytesPerMs<(initial?850:705) &&
                 (initial || late) && !contains(b.buffered,start(i)+.1)) {
               const firstPaintMS=sampleTime-began + 235000/bytesPerMs;

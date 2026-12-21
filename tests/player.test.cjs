@@ -681,7 +681,7 @@ test('a slow opening transfer selects the compact film before the first wide fra
     signal=abort;
     let offset=0;
     return {getReader:()=>({read(){
-      const next=offset+(offset?180000:16384);
+      const next=offset+(offset?245000:16384);
       const value=data.subarray(offset,next);
       offset=next;
       if (offset===16384) return Promise.resolve({value,done:false});
@@ -698,6 +698,34 @@ test('a slow opening transfer selects the compact film before the first wide fra
   assert.equal(c.videos.length,1);
   assert.equal(c.audio.currentTime,.45);
   assert.deepEqual(c.seeks,[.45]);
+});
+
+test('a constrained opening shares bandwidth with audio without stranding the film on the print',async ()=>{
+  for (const saveData of [false,true]) {
+    let deliver;
+    const first=(saveData?'small':'wide')+'/00.m4s';
+    const c=camera({mse:true,paused:false,saveData,stream(url,data) {
+      if (!url.endsWith(first)) return;
+      let n=0;
+      return {getReader:()=>({read(){
+        if(!n++)return Promise.resolve({value:data.subarray(0,16384),done:false});
+        return new Promise(resolve=>{deliver=()=>resolve({value:data.subarray(16384,173884),done:false});});
+      }})};
+    }});
+    await new Promise(setImmediate);
+    c.advance(.45);
+    deliver();
+    await new Promise(setImmediate);
+    assert.deepEqual(c.requests.filter(r=>r.startsWith(filmRoot)).slice(0,2),
+      [filmRoot+first,filmRoot+'small/01.m4s']);
+    assert.ok(!c.audio.paused && c.videos[0].paused);
+    c.advance(1.6);
+    c.decoded();
+    await new Promise(setImmediate);
+    assert.ok(c.classes.has('filming') && !c.videos[0].paused);
+    assert.equal(c.videos[0].currentTime,c.audio.currentTime);
+    assert.equal(c.videos.length,1);
+  }
 });
 
 test('a late cold transfer joins at two seconds but still fetches the opening on a backward seek',async ()=>{
