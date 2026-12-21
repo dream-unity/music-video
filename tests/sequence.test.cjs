@@ -247,47 +247,103 @@ test('a stalled image request expires without creating overlapping transfers',()
   s.arrive();assert.match(s.current,/2706\.avif$/);
 });
 
-test('retired player routes serve only the new cut while the worker updates', () => {
-  const base=path.join(__dirname,'..');
-  const worker=path.join(base,'continuity.js');
+const outgoing='e01fb26f3e11';
+const legacy24='9a76a60ea801';
+const retired=[outgoing,'b2fa161b098f','5205d83962ea',legacy24];
+const active=root.split('/film/')[1].split('/')[0];
+const base=path.join(__dirname,'..');
+const worker=path.join(base,'continuity.js');
+const origin='https://example.org';
+const prefix=origin+'/music-video/assets/film/';
+const asset=(...parts)=>fs.readFileSync(path.join(base,'assets','film',...parts));
+
+test('native playlists select the current cut and older players get their required startup groups',()=>{
   if (!fs.existsSync(worker)) return; // Isolated pre-publication stage
-  const active=root.split('/film/')[1].split('/')[0];
   assert.ok(fs.readFileSync(worker,'utf8').includes("const active = '"+active+"'"));
-  const asset=(...parts)=>fs.readFileSync(path.join(base,'assets','film',...parts));
-  for (const old of ['b2fa161b098f','5205d83962ea','9a76a60ea801']) {
-    for (const size of ['wide','small']) {
+  assert.ok(!retired.includes(active));
+  for(const old of retired) {
+    const master=asset(old,'adaptive.m3u8').toString();
+    for(const size of ['wide','small','flow','lean']) {
+      assert.ok(master.includes('../'+active+'/'+size+'/index.m3u8'));
       const playlist=asset(old,size,'index.m3u8').toString();
       assert.ok(playlist.includes('../../'+active+'/'+size+'/start.mp4'));
       assert.equal(playlist.split('../../'+active+'/'+size+'/').length-1,48);
-      for (const part of ['00','01','02','03','04'].slice(0,old==='b2fa161b098f'?5:2)) {
+      if(old!==outgoing && (size==='flow' || size==='lean'))continue;
+      for(const part of ['00','01','02','03','04'].slice(0,old===outgoing?5:2)) {
         const bytes=asset(active,size,part+'.m4s');
-        const expected=old==='9a76a60ea801'
-          ? Buffer.concat([asset(active,size,'start.mp4'),bytes]) : bytes;
+        const expected=old===legacy24 ? Buffer.concat([asset(active,size,'start.mp4'),bytes]) : bytes;
         assert.ok(asset(old,size,part+'.m4s').equals(expected));
       }
     }
   }
 });
 
-test('an already open page can request the current opening and lyric prints after an upgrade',async()=>{
-  const pathToWorker=path.join(__dirname,'..','continuity.js');
-  if(!fs.existsSync(pathToWorker))return;
-  const origin='https://example.org';
-  let resolve;
-  const self={location:{origin},addEventListener(name,fn){if(name==='fetch')resolve=fn;}};
-  vm.runInNewContext(fs.readFileSync(pathToWorker,'utf8'),{self,URL,Request,fetch:async request=>request.url});
-  const prefix=origin+'/music-video/assets/film/';
-  const route=async url=>{
+// Execute the worker without a network or a browser. Real Request objects
+// enforce the same request-header cloning and guards as the player.
+function bridge(fetch=async request=>request) {
+  let onFetch;
+  const self={location:{origin},addEventListener(name,fn){if(name==='fetch')onFetch=fn;}};
+  vm.runInNewContext(fs.readFileSync(worker,'utf8'),{self,URL,Request,Response,Headers,ReadableStream,fetch});
+  return async (url,options)=>{
     let result;
-    resolve({request:new Request(url),respondWith(reply){result=reply;}});
+    onFetch({request:new Request(url,options),respondWith(reply){result=reply;}});
     return result;
   };
-  for(const cue of ['0','1990','21656','26700']) {
-    assert.equal(await route(prefix+'b2fa161b098f/frames/'+cue+'.webp'),origin+'/music-video/'+root+'frames/'+cue+'.webp');
+}
+
+test('an already open page maps its current lyrics and both adjusted chorus cues in both formats',async()=>{
+  if(!fs.existsSync(worker))return;
+  const route=bridge();
+  for(const old of retired) {
+    for(const [from,to] of [['0','0'],['1990','1990'],['6986','7004'],['16212','16195'],['26700','26700']]) {
+      for(const [dir,ext] of [['frames','webp'],['stills','avif']]){
+        const request=await route(prefix+old+'/'+dir+'/'+from+'.'+ext);
+        assert.equal(request.url,prefix+active+'/'+dir+'/'+to+'.'+ext);
+        assert.ok(stages.some(t=>Math.round(t*100)===Number(to)));
+      }
+    }
   }
-  for(const suffix of ['frames/other.webp','frames/1.png','frames/999999.webp','frames/123.webp.jpg']) {
-    assert.equal(await route(prefix+'b2fa161b098f/'+suffix),undefined);
+  for(const suffix of ['frames/other.webp','frames/1.png','frames/999999.webp','frames/123.webp.jpg',
+    'frames/0.avif','stills/0.webp','wide/47.m4s','lean/99.m4s','unknown/00.m4s']) {
+    assert.equal(await route(prefix+outgoing+'/'+suffix),undefined);
   }
-  assert.equal(await route(origin+'/music-video/'+root+'frames/0.webp'),undefined);
-  assert.equal(await route(prefix.replace('example.org','external.org')+'b2fa161b098f/frames/0.webp'),undefined);
+  for(const revision of [active,'aaaaaaaaaaaa']) {
+    assert.equal(await route(prefix+revision+'/frames/0.webp'),undefined);
+    assert.equal(await route(prefix+revision+'/wide/00.m4s'),undefined);
+  }
+  const oldFrame=prefix+outgoing+'/frames/0.webp';
+  assert.equal(await route(oldFrame,{method:'POST'}),undefined);
+  assert.equal(await route(oldFrame.replace('example.org','external.org')),undefined);
+});
+
+test('a retired seek never applies old byte offsets to a different encode',async()=>{
+  if(!fs.existsSync(worker))return;
+  const route=bridge();
+  for(const size of ['wide','small','lean','flow']) {
+    for(const old of retired.slice(0,-1)) {
+      const url=prefix+old+'/'+size+'/46.m4s';
+      const request=await route(url,{headers:{Range:'bytes=75849-','If-Range':'"old"'}});
+      assert.equal(request.url,prefix+active+'/'+size+'/46.m4s');
+      assert.ok(!request.headers.has('range')&&!request.headers.has('if-range'));
+      const playlist=await route(prefix+old+'/'+size+'/index.m3u8?v=2');
+      assert.equal(playlist.url,prefix+active+'/'+size+'/index.m3u8?v=2');
+    }
+  }
+});
+
+test('the 24 fps player gets the new sequence header even on a cold seek',async()=>{
+  if(!fs.existsSync(worker))return;
+  const header=asset(active,'small','start.mp4'), data=asset(active,'small','00.m4s');
+  const route=bridge(async request=>{
+    assert.ok(request.href || !request.headers.has('range'));
+    const url=request.href||request.url;
+    assert.ok(url.startsWith(prefix+active+'/small/'));
+    const bytes=url.endsWith('start.mp4') ? header : data;
+    return new Response(bytes,{headers:{'Content-Length':String(bytes.length)}});
+  });
+  const response=await route(prefix+legacy24+'/small/00.m4s',{headers:{Range:'bytes=1054-'}});
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.equal(+response.headers.get('content-length'),header.length+data.length);
+  assert.ok(Buffer.from(await response.arrayBuffer()).equals(Buffer.concat([header,data])));
 });

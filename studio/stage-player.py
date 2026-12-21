@@ -402,7 +402,7 @@ def make_stage(master, destination, jobs=3):
     # A byte-identical rebuild is valid. The stage has its own empty film directory.
     film.rename(film.with_name(revision))
     # Derive the staged player and its tests from local, unchanged sources.
-    updated = player.replace(old, revision).replace('The Returning Tide', 'The Living Shore')
+    updated = player.replace(old, revision)
     updated, count = re.subn(r'const headers = \{[^\n]+\};',
                              'const headers = ' + json.dumps(headers, separators=(',', ':')) + ';', updated)
     verify(count == 1, 'Player headers have changed')

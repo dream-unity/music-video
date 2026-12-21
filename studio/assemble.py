@@ -69,6 +69,8 @@ def assemble(destination):
             shutil.copy2(ROOT / path, build / path)
         for name in LAYERS:
             export_layer(name, lock[name], build)
+        subprocess.run(["node", str(build / "studio/inspect-time.cjs"),
+                        str(build / "studio/review.cjs")], check=True)
         build.rename(dest)
     print(f'Render from {dest / "studio/draft"}')
 

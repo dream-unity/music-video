@@ -1,8 +1,6 @@
-# True Nature · The Living Shore
+# True Nature · The Changing Shore
 
 The [Philosophy of Intelligence homepage](https://www.philosophyofintelligence.life/) serves the coastal print, song, player and animation from this repository at `/music-video/`. Press Play to bring the shore to life. Choose CC for the recorded lyrics or the corner icon for full screen. Full screen keeps the same audio and video elements. Browsers without element fullscreen support expand the film within the page.
-
-The tide erases a trail, exposes a fossil and carries driftwood to a fire. The changing valley, plants and animals tell the story. A single relief passes through four profiles from 3:32.43 to 3:38.88. The shore has no recurring human figures. At 4:27 the fingers of an ancestral hand and a modern hand meet. From that contact a tree grows into the sky and the sea.
 
 ## Playback
 
@@ -17,7 +15,7 @@ The camera stays fixed through the entire 276.67-second film. The song drives th
 
 All four show the same 121∶45 panorama. The 1920-wide versions use a 121∶80 pixel aspect ratio. The shortest transfer covers the first two seconds. Subsequent transfers contain at most three independent two-second groups. Every rendition can seek to the preceding two-second keyframe by byte range. The encoder checks every frame timestamp and seek point.
 
-- The preview is 7.5 KB, with a 2.2 KB backup inside the player. Each full cover is 2904 × 1080. Browsers can use AVIF or WebP. Play can suspend an unfinished poster transfer. Once the poster loads, a visible player can prime the first two seconds on MediaSource browsers. This skips Data Saver, reduced motion and hidden pages. Audio requires a user gesture.
+- The preview is under 9 KB, with a sub-3 KB backup inside the player. Each full cover is 2904 × 1080. Browsers can use AVIF or WebP. Play can suspend an unfinished poster transfer. Once the poster loads, a visible player can prime the first two seconds on MediaSource browsers. This skips Data Saver, reduced motion and hidden pages. Audio requires a user gesture.
 - The standard MP3 stream uses 128 kbps. Slow connections use 80 kbps. On supported browsers, both recordings can use short byte ranges to leave bandwidth for the film. The player measures the first video packets and keeps more buffered footage on marginal links. The first audio append may wait up to 1.5 seconds for the opening picture. The player retains a native path and an ordinary download for servers rejecting range requests.
 - At 500 kbps the lightest film and recording target about 375 kbps together, leaving some room for timing and transport overhead. That is a design budget. Link speed, device decoding and server latency all matter. When a link cannot sustain the film or a decoder is unavailable, 80 full-height prints follow the lyrics and interludes with dissolves. These are a fallback with limited motion. The motion preference takes precedence.
 
@@ -27,9 +25,9 @@ The three linked repositories contain the authoring code and original artwork. T
 
 | Repository | What to edit |
 | --- | --- |
-| [Environment](https://github.com/dream-unity/music-video-environment) | Landscape, sea, light, weather, plants, camera projection and motion over the standby print |
-| [Life](https://github.com/dream-unity/music-video-life) | Animal artwork, motion and flight |
-| [Evolution](https://github.com/dream-unity/music-video-evolution) | Scene composition, visual timeline, human history and the finale |
+| [Environment](https://github.com/dream-unity/music-video-environment) | Landscape, sea, light, weather, camera projection and motion over the standby print |
+| [Life](https://github.com/dream-unity/music-video-life) | Animal and plant artwork, life cycles, growth, motion and flight |
+| [Evolution](https://github.com/dream-unity/music-video-evolution) | Scene composition, visual timeline, chapters, human history and the finale |
 
 To rebuild the exact source combination, run `python3 studio/assemble.py ../shore-build` from this checkout. The [source lock](studio/visuals.lock.json) records the three commits and their file inventories. New commits in the source repositories take effect only when explicitly selected and rendered.
 

@@ -39,7 +39,7 @@ function inspect(file,width) {
   });
   console.log(file,'has 8,300 consecutive frames, aligned audio, 17 chapters, 66 captions');
 }
-inspect('draft/True-Nature-The-Living-Shore.mp4',2904);
+inspect('draft/True-Nature-Changing-Shore.mp4',2904);
 inspect('draft/parts/review.mp4',1152);
 const page=fs.readFileSync('draft/True-Nature-Review.html','utf8');
 const src=page.split('id="media">data:video/mp4;base64,')[1].split('<')[0];

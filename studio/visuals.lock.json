@@ -1,46 +1,58 @@
 {
   "environment": {
-    "commit": "f0b5d46081508db2ddd93a8cfee731650b3534ea",
+    "commit": "f6e96cd4fb4f9bfa2b0c9beef15aea75b476dc37",
     "files": [
       "assets/coast-1819.webp",
       "assets/coast-858.webp",
       "studio/.gitattributes",
       "studio/draft/coast.png",
+      "studio/draft/coastline.hpp",
       "studio/draft/common.hpp",
       "studio/draft/cover",
       "studio/draft/daylight.h",
       "studio/draft/epoch0.png",
       "studio/draft/epoch1.png",
       "studio/draft/epoch2.png",
-      "studio/draft/fern.png",
       "studio/draft/fronts.hpp",
       "studio/draft/lens.h",
       "studio/draft/light.hpp",
-      "studio/draft/plants.hpp",
+      "studio/draft/littoral.hpp",
+      "studio/draft/orogeny.hpp",
       "studio/draft/print.hpp",
+      "studio/draft/salt.hpp",
+      "studio/draft/squall.hpp",
       "studio/draft/standby.cjs",
       "studio/draft/standby.css",
       "studio/draft/stone.png",
+      "studio/draft/terrace.hpp",
       "studio/draft/water.h",
       "studio/draft/world.hpp",
       "studio/night/stars.gray"
     ]
   },
   "life": {
-    "commit": "33e1a6a4b3dd5d8d1718208acd10ba905599aa34",
+    "commit": "93456516e578217a8460b1e13bbb8e3dcee7dd3a",
     "files": [
+      "studio/draft/botany.hpp",
       "studio/draft/fauna.h",
       "studio/draft/fauna/creatures.png",
-      "studio/draft/flight.h"
+      "studio/draft/fern.png",
+      "studio/draft/flight.h",
+      "studio/draft/menagerie.hpp",
+      "studio/draft/plants.hpp",
+      "studio/draft/succession.hpp",
+      "studio/draft/understory.hpp"
     ]
   },
   "evolution": {
-    "commit": "da9734b5d5b5c9c255efc24c9b6ee929cb86c060",
+    "commit": "b0af569d04a6554eb2a3d86659de698d6810e45d",
     "files": [
+      "studio/chapters.json",
       "studio/draft/check-motion.cpp",
       "studio/draft/compile",
       "studio/draft/echo/lineage.png",
       "studio/draft/harbor.png",
+      "studio/draft/inheritance.hpp",
       "studio/draft/lineage.hpp",
       "studio/draft/meeting.hpp",
       "studio/draft/passage.hpp",
@@ -48,7 +60,8 @@
       "studio/draft/render.cpp",
       "studio/draft/story.hpp",
       "studio/draft/trace.hpp",
-      "studio/draft/wisdom.h"
+      "studio/draft/wisdom.h",
+      "studio/inspect-time.cjs"
     ]
   }
 }

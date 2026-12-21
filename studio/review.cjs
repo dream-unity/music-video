@@ -35,14 +35,11 @@ function still(at, width) {
   return 'data:image/jpeg;base64,' + bytes.toString('base64');
 }
 // Seek to each onset, but sample its thumbnail at the action.
-const markers = [
-  [0, 'First light', 3], [13.12,'Names in the tide',15], [19.90,'Salt & rain',23],
-  [34.28,'Roots',37], [42.88,'Rising water',48], [56.33,'First seas',63],
-  [80,'Landfall',88], [105.84,'Moon river',109], [112.64,'Age of giants',119],
-  [137.62,'Impact',143.6], [148.2,'New life',157], [176.38,'Ice age',182],
-  [191.92,'The flood',197], [205.62,'Wood & flame',210], [218.88,'The branching tree',228],
-  [240.04,'The present',246], [261.55,'The meeting',273.9]
-];
+const markers = require('./chapters.json');
+if (markers.length !== 17 || markers.some(([start,title,sample],i) =>
+  !title || !Number.isFinite(start) || !Number.isFinite(sample) ||
+  start >= (markers[i+1]?.[0] ?? 8300/30) || sample < start || sample >= (markers[i+1]?.[0] ?? 8300/30)))
+  throw Error('Check chapter order and still timings in the assembled visual sources.');
 if (movie === '--markers') {
   const end = 8300/30; // 30 fps, matching the film's frame count.
   const ms = seconds => Math.round(seconds*1000);
@@ -57,7 +54,7 @@ if (movie === '--markers') {
     'END='+ms(markers[i+1]?.[0] ?? end), 'title='+title+'\n'
   ].join('\n')).join('');
   fs.writeFileSync(output, srt);
-  fs.writeFileSync(chapterFile, ';FFMETADATA1\ntitle=True Nature · The Living Shore\n'+metadata);
+  fs.writeFileSync(chapterFile, ';FFMETADATA1\ntitle=True Nature · The Changing Shore\n'+metadata);
   process.exit(0);
 }
 const duration = +execFileSync('ffprobe', ['-v', 'error', '-show_entries','format=duration',
@@ -82,7 +79,7 @@ const sheet = `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f2e6ce">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>True Nature · The Living Shore · Release cut</title>
+<title>True Nature · The Changing Shore · Release cut</title>
 <style>
 :root{--ink:#292820;--teal:#1f504c;--umber:#76512e;--muted:#705e47;--line:#ad9977;--thin:#cbbb9d;--paper:linear-gradient(#fff7e961,#f8efd95c),url(data:image/svg+xml;base64,@paper);color:var(--ink);font:16px Georgia,"Times New Roman",serif;background:#f4e8d0}
 *{box-sizing:border-box}
@@ -181,7 +178,7 @@ video{max-height:calc(100svh - 178px)}#caption{height:42px;font-size:20px}.trans
   <div class="brand"><svg class="seal" viewBox="0 0 64 64" fill="none" stroke="currentColor">
     <circle cx="32" cy="32" r="30" stroke-width="1.5"/><circle cx="32" cy="32" r="27.5"/>
     <g stroke-width="1.6"><path d="M0 32h64"/><circle cx="32" cy="32" r="11"/><circle cx="14" cy="32" r="7"/><circle cx="50" cy="32" r="7"/></g>
-  </svg><div><h1>True Nature</h1><div class="edition">The Living Shore · III</div></div></div>
+  </svg><div><h1>True Nature</h1><div class="edition">The Changing Shore</div></div></div>
   <div class="now"><div id="chapterNo" class="eyebrow"></div><div id="scene"></div></div>
 </header>
 <section id="deck" aria-label="True Nature">

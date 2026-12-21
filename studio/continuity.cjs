@@ -1,6 +1,6 @@
 // Keep a cached page playable while the new service worker is installing.
-// Run after installing a verified streaming release. Publish only current
-// pictures at these compatibility addresses. No prior frames are copied.
+// Run in the staged release after moving the previous full film tree out.
+// Only current media is served, including at compatibility addresses.
 'use strict';
 const fs=require('node:fs');
 const path=require('node:path');
@@ -13,18 +13,19 @@ const worker=path.join(root,'continuity.js');
 const code=fs.readFileSync(worker,'utf8');
 const prior=code.match(/film\\\/\(([0-9a-f|]+)\)/)[1].split('|');
 assert(!prior.includes(current));
-assert(prior.length===3 && prior.every(s=>s.length===12));
-fs.writeFileSync(worker,code.replace(/const active = '[a-f0-9]{12}';/,"const active = '"+current+"';"));
+assert(prior.length===4 && new Set(prior).size===4 && prior.every(s=>s.length===12));
+const source=path.join(film,current);
+const master=fs.readFileSync(path.join(source,'adaptive.m3u8'),'utf8');
+for (const old of prior) {
+  assert(!fs.existsSync(path.join(film,old,'wide','46.m4s')), 'Move old full releases out before building compatibility files');
+}
 for(const old of prior) {
-  const compatible=old!=='9a76a60ea801';
-  const source=path.join(film,current);
   const entry=path.join(film,old);
   fs.mkdirSync(entry,{recursive:true});
-  // Some native HLS clients use their own HTTP stack outside the worker.
-  // Keep their playlists small and point them directly to the active cut.
-  const master=fs.readFileSync(path.join(source,'adaptive.m3u8'),'utf8');
+  // Native HLS may fetch outside the worker. Point both master and direct
+  // playlists at the active generation, including the lean recovery URL.
   fs.writeFileSync(path.join(entry,'adaptive.m3u8'),master.replace(/^(wide|small|lean|flow)\//gm,'../'+current+'/$1/'));
-  for(const tier of ['small','wide']) {
+  for(const tier of ['small','wide','lean','flow']) {
     const from=path.join(source,tier);
     const to=path.join(entry,tier);
     fs.mkdirSync(to,{recursive:true});
@@ -32,14 +33,17 @@ for(const old of prior) {
     const playlist=fs.readFileSync(path.join(from,'index.m3u8'),'utf8');
     fs.writeFileSync(path.join(to,'index.m3u8'),playlist.replace('URI="start.mp4"','URI="'+prefix+'start.mp4"')
       .replace(/^(\d+\.m4s)/gm,prefix+'$1'));
-    const init=fs.readFileSync(path.join(from,'start.mp4'));
-    // A preload can race activation. Cover 26 seconds for the previous
-    // release, and the first 8 seconds for earlier builds. The service
-    // worker remaps the rest. Prepend a fresh clock to 24 fps requests.
+    // Only the outgoing player requested lean/flow through MSE. Cover its
+    // first 26 seconds and the older players' first 8 seconds before the
+    // worker claims them. Unmodified groups share Git objects with active.
+    if(old!==prior[0] && (tier==='lean' || tier==='flow')) continue;
+    const init=old==='9a76a60ea801' ? fs.readFileSync(path.join(from,'start.mp4')) : null;
     const keep=old===prior[0]?5:2;
     for(const name of ['00.m4s','01.m4s','02.m4s','03.m4s','04.m4s'].slice(0,keep)) {
-      const bytes=fs.readFileSync(path.join(from,name));
-      fs.writeFileSync(path.join(to,name),compatible ? bytes : Buffer.concat([init,bytes]));
+      const src=path.join(from,name), dest=path.join(to,name);
+      if(init) fs.writeFileSync(dest,Buffer.concat([init,fs.readFileSync(src)]));
+      else fs.copyFileSync(src,dest,fs.constants.COPYFILE_FICLONE);
     }
   }
 }
+fs.writeFileSync(worker,code.replace(/const active = '[a-f0-9]{12}';/,"const active = '"+current+"';"));

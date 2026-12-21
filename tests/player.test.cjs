@@ -250,7 +250,7 @@ test('an early play cancels a partial print until pause, end or a buffered film'
 
 const movieCode = mount('Film');
 const duration=8300/30;
-const filmPath='assets/film/e01fb26f3e11/';
+const filmPath='assets/film/c5edf6a42778/';
 const filmRoot='music-video/'+filmPath;
 const leanPlaylist=filmRoot+'lean/index.m3u8?v=2';
 const adaptivePlaylist=filmRoot+'adaptive.m3u8';
