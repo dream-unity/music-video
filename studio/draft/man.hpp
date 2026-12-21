@@ -40,6 +40,8 @@ void cast(cairo_t *c,Pose& p,const days::Sun &sun,double light,double flash){
  auto mask=cairo_pop_group(c);cairo_set_source_rgba(c,.134,.086,.031,light);cairo_mask(c,mask);
  cairo_pattern_destroy(mask);cairo_restore(c);
 }
+#include "wardrobe.h"
+#include "hair.h"
 struct Fragment{float x,y,z,brightness,glint;};
 struct Film {
  // Near-body floating depth buffer, with 3 by 3 subpixel coverage.
@@ -55,11 +57,11 @@ struct Film {
  }
  void render(cairo_t*c,Pose& p){
   auto&m=model();auto t=p.time;
+  static wardrobe::Weave textile(m);
   double left=p.root.x-154,top=65,bottom=445,right=p.root.x+178;
   cairo_matrix_t mat;cairo_get_matrix(c,&mat);
   cairo_user_to_device(c,&left,&top);cairo_user_to_device(c,&right,&bottom);
-  // Give outstretched hands space and restrict supersampling to the
-  // visible rectangle on the close shots.
+  // Give outstretched hands space. Supersample only the visible actor.
   left=std::max(left,0.);top=std::max(top,0.);
   right=std::min(right,1.*cairo_image_surface_get_width(cairo_get_target(c)));
   bottom=std::min(bottom,1.*cairo_image_surface_get_height(cairo_get_target(c)));
@@ -82,10 +84,14 @@ struct Film {
   double fire=gate(t,208,210,212,215),flare=gate(t,141.8,143,143.1,146),touch=phase(t,264,267.2);
   for(int i=0;i<(int)world.size();i++){
    auto&v=m.pts[i];V a;
-   for(auto [id,w]:v.weights)a=a+p.map(id,v.p)*w;
-   // cloth moves in the sea wind at the loose hem
-   double loose=gate(v.p.z,118,127,135,149)*phase(abs(v.p.y),11,19);
-   a.x+=loose*(1.+.26*sky.wind)*(.83*sin(4.6*t+v.p.y*.13)+.47*cos(7*t+v.p.x*.27));
+   auto rest=wardrobe::pattern(v.p,t,sky.wind);
+   // Separate the skin and cloth surfaces at the base of the neck.
+   // Extend the neck inside the collar through extreme head turns.
+   if(textile.head[i]){
+     double neck=phase(v.p.z,238,230);
+     rest={v.p.x*(1+.078*neck),v.p.y*(1+.09*neck),v.p.z-9*neck*neck};
+   }
+   for(auto [id,w]:v.weights)a=a+p.map(id,rest)*w;
    world[i]=a;
   }
   for(auto&f:m.tri){
@@ -101,7 +107,9 @@ struct Film {
   for(int i=0;i<(int)world.size();i++){
    V v=world[i],n=normals[i].unit();auto xy=project(v);cairo_matrix_transform_point(&mat,&xy.x,&xy.y);
    double sunlit=max(0.,sun.dot(n)),rim=pow(1.-abs(n.dot(eye)),3.);
-   double tone=.64+.65*sunlit+.23*n.z+.13*rim+.45*flare*sunlit+.08*sin(t*.17);
+   double tone=.595+.653*sunlit+.235*n.z+.115*rim+.45*flare*sunlit+.053*sin(t*.17);
+   // Soft bounced light from the open water and the sunlit sandstone.
+   tone+=.068*max(0.,n.x)+.044*(1.-n.z);
    tone*=.94+.083*sky.life-.235*night-.38*ash;
    tone+=.18*rim*night+.1*sunlit*cold;
    V toFire=p.index[1]+Z*22-v;
@@ -127,6 +135,7 @@ struct Film {
    pix[i]={float((xy.x-dx)*S-.5),float((xy.y-dy)*S-.5),float(-v.y+v.z*sl),float(tone),float(glint)};
   }
   for(auto&f:m.tri){
+   auto kind=textile.mat[&f-m.tri.data()];
    auto a=pix[f.i[0]],b=pix[f.i[1]],d=pix[f.i[2]];
    float det=(b.x-a.x)*(d.y-a.y)-(b.y-a.y)*(d.x-a.x);
    if(det>-.001f)continue;
@@ -144,20 +153,25 @@ struct Film {
      int X=int(1024*(u*f.u[0]+q*f.u[1]+v*f.u[2]))&1023;
      int Y=1023-(int(1024*(u*f.v[0]+q*f.v[1]+v*f.v[2]))&1023);
      unsigned col=m.tex[f.m][Y*1024+X];
-     float l=((col>>16&255)*.345f+(col>>8&255)*.51f+(col&255)*.145f);
-     float lum=(u*a.brightness+q*b.brightness+v*d.brightness)*(l*1.03f+8);
+     auto dye=wardrobe::dye(col,kind,X,Y,textile);
+     float light=u*a.brightness+q*b.brightness+v*d.brightness;
+     float lum=light*(dye.tone+5);
      float spec=u*a.glint+q*b.glint+v*d.glint;
-     // Preserve skin and cloth chroma from the mesh, tempered by the
-     // pigment in the landscape. Compress the brightest skin highlights.
-     float skin=f.m==1?.41f:.28f;
-     float energy=lum-.52f*max(0.f,lum-151.f);
-     int R=clamp(int(14+energy*1.12+skin*((col>>16&255)-l)+spec),0,255);
-     int G=clamp(int(11+energy*.958+skin*((col>>8&255)-l)+spec*.81f),0,249);
-     int B=clamp(int(10+energy*.79+skin*((col&255)-l)+spec*.54f),0,237);
+     float energy=lum-.61f*max(0.f,lum-165.f);
+     float blue=night*energy*.204f;
+     float skyTint=(night*.44f+cold*.19f)*spec;
+     spec+=float(flare*8.);
+     int R=clamp(int(15+energy*1.09+dye.red+spec-blue),0,255);
+     int G=clamp(int(12+energy*.953+dye.green+spec*.91f-blue*.19f),0,250);
+     int B=clamp(int(10+energy*.792+dye.blue+spec*.76f+blue*.74f+skyTint),0,241);
      ink[j]=0xff000000u+(R<<16)+(G<<8)+B;
     }
    }
   }
+  grooming::draw(SW,SH,depth,ink,p,sun,sky.life,sky.wind,night,[&](V v){
+    auto q=project(v);cairo_matrix_transform_point(&mat,&q.x,&q.y);
+    return grooming::Sample{float((q.x-dx)*S-.5),float((q.y-dy)*S-.5),float(-v.y+v.z*sl)};
+  });
   cairo_surface_flush(layer);
   unsigned* dst=(unsigned*)cairo_image_surface_get_data(layer);
   for(int i=0;i<W*H;i++){

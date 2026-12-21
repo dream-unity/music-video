@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+# Regenerate the still from the same camera and art as the film. The tiny
+# underpainting is a loading aid only. Both final prints are full height.
+./render --poster review/cover.png
+for variant in 2904 2904-light preview; do
+  case "$variant" in
+    2904)       quality=87; width=2904; height=1080 ;;
+    2904-light) quality=63; width=2904; height=1080 ;;
+    preview)    quality=47; width=484; height=180 ;;
+  esac
+  ffmpeg -v error -nostdin -y -i review/cover.png -frames:v 1 -threads 1 \
+    -vf "scale=$width:$height:flags=lanczos,format=yuv420p" -c:v libwebp \
+    -compression_level 6 -quality "$quality" "../../assets/coast-$variant.webp"
+done

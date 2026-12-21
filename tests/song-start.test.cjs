@@ -11,7 +11,7 @@ const fire = (el, type) => el.dispatchEvent(new Event(type));
 
 // Run the actual browser player. A decoder can settle a play() promise and
 // dispatch media events in separate tasks, even after a pause or a new tap.
-function player({online = true, saveData = false, loading = false, latency = 0, effectiveType = '4g'} = {}) {
+function player({online = true, saveData = false, loading = false, latency = 0, effectiveType = '4g', ordinaryGet = false} = {}) {
   let now = 100, serial = 0;
   const timers = new Map();
   function tick(ms) {
@@ -43,6 +43,22 @@ function player({online = true, saveData = false, loading = false, latency = 0, 
   const toggle = element(), error = element(), clock = element(), seek = element();
   const navigator = {onLine:online, connection:{saveData,effectiveType}};
   const requests = [];
+  const downloads = [], revoked = [];
+  if (ordinaryGet) Object.assign(window,{
+    AbortController,
+    URL:{
+      createObjectURL:()=>'blob:local/true-nature',
+      revokeObjectURL:url=>revoked.push(url)
+    },
+    fetch:(path,options)=>new Promise((resolve,reject)=>{
+      downloads.push({
+        path,options,reject,
+        finish(status=200,type='audio/mpeg',size=4427203) {
+          resolve({status,blob:async()=>({type,size})});
+        }
+      });
+    })
+  });
   const audio = Object.assign(element(), {
     id:'site-song', dataset:{stream:primary, src:backup}, preload:'metadata',
     paused:true, ended:false, seeking:false, readyState:0, duration:NaN,
@@ -82,7 +98,8 @@ function player({online = true, saveData = false, loading = false, latency = 0, 
     setTimeout:timeout,clearTimeout:id => timers.delete(id)};
   vm.runInNewContext(loader,{...env,window:Object.assign(window,env)});
   return {
-    audio, requests, tick, error, details, seek, panel,
+    audio, requests, downloads, revoked, tick, error, details, seek, panel,
+    freeze(ms) { now += ms; }, // background time with timer delivery suspended
     show(persisted) { window.dispatchEvent(Object.assign(new Event('pageshow'),{persisted})); },
     visibility(hidden) { document.hidden = hidden; fire(document,'visibilitychange'); },
     tap:() => fire(toggle,'click'),
@@ -140,7 +157,7 @@ test('a completely stalled preload switches during the tap, but a suspended prel
   for (const state of [1,2]) {
     const p = player({loading:true});
     p.audio.networkState=state;
-    p.tick(6000);
+    p.tick(8000);
     p.tap();
     assert.deepEqual(p.requests.map(r=>r.src),[state===2 ? backup : primary]);
     p.metadata();
@@ -153,7 +170,7 @@ test('startup deadline counts time already spent waiting for the audio header', 
   const p=player({loading:true});
   p.tick(2000);
   p.tap();
-  p.tick(1200);
+  p.tick(5500);
   assert.deepEqual(p.requests.map(r=>r.src),[primary]);
   p.tick(300);
   assert.deepEqual(p.requests.map(r=>r.src),[primary,backup]);
@@ -165,7 +182,7 @@ test('startup deadline counts time already spent waiting for the audio header', 
 test('an arriving header protects the decoder while it reads its first packets', () => {
   const p=player({loading:true});
   p.tap();
-  p.tick(3350);
+  p.tick(7550);
   p.metadata();
   p.tick(350);
   p.playing();
@@ -191,7 +208,7 @@ test('one decoder has a bounded startup deadline even when both files time out',
   for (const saveData of [false,true]) {
     const p = player({loading:true,saveData,effectiveType:'3g'});
     p.tap();
-    p.tick(15000);
+    p.tick(20000);
     assert.deepEqual(p.requests.map(r=>r.src),[primary,backup]);
     assert.equal(p.audio.paused,true);
     assert.equal(p.busy(),false);
@@ -507,4 +524,256 @@ test('an incoming first audio packet before metadata gets a bounded grace period
   fire(p.audio,'progress');
   p.tick(2000);
   assert.deepEqual(p.requests.map(r=>r.src),[primary,backup]);
+});
+
+test('a cold first byte arriving after seven seconds keeps the original song and gesture', () => {
+  for (const state of [2,3]) {
+    const p = player({ordinaryGet:true});
+    p.audio.networkState = state;
+    p.tap();
+    p.tick(7100);
+    p.metadata();
+    p.playing();
+    p.audio.currentTime = .25;
+    p.tick(1100);
+    assert.deepEqual(p.requests.map(r=>r.src),[primary]);
+    assert.equal(p.downloads.length,0);
+    assert.equal(p.busy(),false);
+  }
+});
+
+test('waiting and playing notifications without actual clock movement cannot mask a frozen decoder', () => {
+  const p = player({loading:true});
+  p.tap();
+  p.metadata();
+  p.playing();
+  for (let i = 0; i < 10 && p.audio.src === primary; i++) {
+    fire(p.audio,'waiting');
+    fire(p.audio,'playing');
+    p.tick(270);
+  }
+  assert.equal(p.audio.src,backup);
+});
+
+test('brief Wi-Fi handovers keep a pending tap and already buffered music in the same player', () => {
+  const p = player({loading:true,ordinaryGet:true});
+  p.tap();
+  p.network(false);
+  p.tick(700);
+  p.network(true);
+  p.metadata();
+  p.playing();
+  p.audio.currentTime = 42;
+  p.network(false);
+  for(let i=0;i<10;i++) {
+    p.audio.currentTime += .5;
+    fire(p.audio,'timeupdate');
+    p.tick(500);
+  }
+  assert.equal(p.audio.paused,false);
+  assert.equal(p.audio.currentTime,47);
+  assert.equal(p.label(),'Pause True Nature');
+  p.network(true);
+  assert.equal(p.requests.length,1);
+  assert.equal(p.downloads.length,0);
+  p.tap();
+  assert.equal(p.audio.paused,true);
+});
+
+function rangeFailure() {
+  const p = player({ordinaryGet:true});
+  p.tap();
+  p.metadata();
+  p.playing();
+  p.audio.currentTime = 38.2;
+  p.fail();
+  p.fail();
+  assert.equal(p.downloads.length,1);
+  assert.equal(p.busy(),true);
+  return p;
+}
+const settle = () => new Promise(resolve=>setImmediate(resolve));
+
+test('after two range failures one ordinary GET preserves the lyric, decoder and replay', async () => {
+  const p = rangeFailure();
+  const {path,options,finish} = p.downloads[0];
+  assert.equal(path,primary);
+  assert.equal(options.mode,'same-origin');
+  assert.equal(options.redirect,'error');
+  assert.equal(options.cache,'no-store');
+  assert.equal(options.headers,undefined);
+  assert.equal(options.signal.aborted,false);
+  fire(p.audio,'pause'); // delayed event from releasing the broken stream
+  finish();
+  await settle();
+  assert.deepEqual(p.requests.map(r=>r.src),[primary,backup,'blob:local/true-nature']);
+  p.metadata();
+  p.playing();
+  assert.equal(p.audio.currentTime,38.2);
+  assert.equal(p.error.textContent,'');
+  p.tap();
+  p.tap();
+  assert.equal(p.requests.at(-1).src,'blob:local/true-nature');
+  assert.equal(p.downloads.length,1);
+});
+
+test('an explicit seek while ordinary GET is pending wins over the previous playback position', async () => {
+  const p = rangeFailure();
+  p.seek.value = '144.3';
+  fire(p.seek,'input');
+  fire(p.seek,'change');
+  p.visibility(true);
+  p.visibility(false);
+  assert.equal(p.requests.length,2);
+  p.downloads[0].finish();
+  await settle();
+  p.metadata();
+  p.playing();
+  assert.equal(p.audio.currentTime,144.3);
+  assert.equal(p.downloads.length,1);
+});
+
+test('pause aborts the GET and a late success cannot restart playback', async () => {
+  const p = rangeFailure();
+  p.tap();
+  assert.equal(p.downloads[0].options.signal.aborted,true);
+  p.downloads[0].finish();
+  await settle();
+  p.tick(30000);
+  assert.equal(p.error.textContent,'');
+  assert.equal(p.requests.length,2);
+  assert.equal(p.busy(),false);
+  p.tap();
+  p.metadata();
+  p.playing();
+  assert.equal(p.audio.src,primary);
+  assert.equal(p.audio.currentTime,38.2);
+});
+
+test('a hung GET, partial body, HTML response or transport failure ends cleanly with a working retry', async () => {
+  for (const scenario of ['timeout','partial','html','empty','network']) {
+    const p = rangeFailure();
+    const request = p.downloads[0];
+    if (scenario === 'timeout') p.tick(19000);
+    if (scenario === 'partial') request.finish(206);
+    if (scenario === 'html') request.finish(200,'text/html');
+    if (scenario === 'empty') request.finish(200,'audio/mpeg',0);
+    if (scenario === 'network') request.reject(new Error('offline'));
+    await settle();
+    assert.ok(p.error.textContent,scenario);
+    assert.equal(request.options.signal.aborted,true);
+    assert.equal(p.busy(),false);
+    assert.equal(p.label(),'Play True Nature');
+    assert.equal(p.requests.length,2);
+    assert.equal(p.downloads.length,1);
+    p.tap();
+    p.metadata();
+    p.playing();
+    assert.equal(p.error.textContent,'');
+    assert.equal(p.audio.src,primary);
+    assert.equal(p.audio.currentTime,38.2);
+  }
+});
+
+test('a local MP3 decode failure cannot loop a full download and releases its URL on retry', async () => {
+  const p = rangeFailure();
+  p.downloads[0].finish();
+  await settle();
+  p.fail();
+  p.tick(60000);
+  assert.equal(p.downloads.length,1);
+  assert.equal(p.requests.length,3);
+  assert.equal(p.busy(),false);
+  p.tap();
+  assert.deepEqual(p.revoked,['blob:local/true-nature']);
+  assert.equal(p.audio.src,primary);
+});
+
+test('a range error during a brief network handover preserves the original tap and latest seek', async () => {
+  const p = player({ordinaryGet:true});
+  p.tap();
+  p.network(false);
+  p.fail();
+  p.requests[0].reject('NotSupportedError');
+  await settle();
+  p.tick(800);
+  assert.equal(p.busy(),true);
+  assert.equal(p.error.textContent,'');
+  assert.equal(p.label(),'Pause True Nature');
+  p.seek.value = '62.1';
+  fire(p.seek,'input');
+  fire(p.seek,'change');
+  assert.equal(p.requests.length,1);
+  assert.equal(p.downloads.length,0);
+  p.network(true);
+  p.network(true);
+  assert.deepEqual(p.requests.map(r=>r.src),[primary,backup]);
+  p.metadata();
+  p.playing();
+  assert.equal(p.audio.currentTime,62.1);
+  assert.equal(p.busy(),false);
+});
+
+test('Pause, a prolonged outage and late timer delivery each cancel a pending reconnect', () => {
+  for (const reason of ['pause','timeout','frozen']) {
+    const p = player({ordinaryGet:true});
+    p.tap();
+    p.metadata();
+    p.playing();
+    p.audio.currentTime = 14.4;
+    p.network(false);
+    p.fail();
+    if (reason==='pause') p.tap();
+    if (reason==='timeout') p.tick(4100);
+    if (reason==='frozen') p.freeze(5000);
+    p.network(true);
+    p.tick(10000);
+    assert.equal(p.requests.length,1,reason);
+    assert.equal(p.downloads.length,0,reason);
+    assert.equal(p.busy(),false);
+    assert.equal(p.label(),'Play True Nature');
+    assert.equal(Boolean(p.error.textContent),reason!=='pause');
+    p.tap();
+    p.metadata();
+    p.playing();
+    assert.equal(p.audio.currentTime,14.4);
+  }
+});
+
+test('repeated interface changes cannot extend the four-second reconnect window', () => {
+  const p = player({ordinaryGet:true});
+  p.tap();
+  p.network(false);
+  p.fail();
+  p.tick(3500);
+  p.network(true);
+  p.network(false);
+  p.fail();
+  assert.equal(p.busy(),true);
+  p.tick(600);
+  p.network(true);
+  assert.equal(p.busy(),false);
+  assert.equal(p.requests.length,2);
+  assert.equal(p.downloads.length,0);
+  assert.equal(p.label(),'Play True Nature');
+});
+
+test('a disrupted ordinary GET retries once the interface returns without losing the lyric', async () => {
+  const p = rangeFailure();
+  p.network(false);
+  p.downloads[0].reject(new Error('network changed'));
+  await settle();
+  p.tick(1250);
+  assert.equal(p.busy(),true);
+  assert.equal(p.error.textContent,'');
+  assert.equal(p.downloads.length,1);
+  p.network(true);
+  assert.equal(p.downloads.length,2);
+  p.downloads[1].finish();
+  await settle();
+  p.metadata();
+  p.playing();
+  assert.equal(p.audio.currentTime,38.2);
+  assert.equal(p.audio.src,'blob:local/true-nature');
+  assert.equal(p.busy(),false);
 });

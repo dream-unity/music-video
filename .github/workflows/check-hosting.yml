@@ -48,7 +48,7 @@ jobs:
           files += sorted(p for p in (Path('assets/film') / revision).rglob('*') if p.is_file())
           with ThreadPoolExecutor(max_workers=5) as pool:
               sizes = list(pool.map(check, files))
-          assert len(sizes) == 106
+          assert len(sizes) == 109
           print('Verified', len(sizes), 'files,', sum(sizes), 'bytes, including MP3 range requests')
           print('Verified player.js,', check(Path('player.js')), 'bytes')
           PY

@@ -44,7 +44,7 @@ const markers = [
   [240.04,'The present',246], [261.55,'The meeting',273.9]
 ];
 if (movie === '--markers') {
-  const end = 6640/24; // 24 fps, matching the film's frame count.
+  const end = 8300/30; // 30 fps, matching the film's frame count.
   const ms = seconds => Math.round(seconds*1000);
   const stamp = t => new Date(ms(t)).toISOString().slice(11,-1).replace('.',',');
   const srt = lyrics.map(([start, line], i) => [
@@ -102,7 +102,7 @@ h1{font-size:clamp(29px,2.7vw,42px);font-weight:400;letter-spacing:-.04em;line-h
 .now{gap:15px}.now:before{content:'';width:64px;border-top:1px solid var(--line)}#scene{font-size:22px;font-style:italic}
 #deck{position:relative}
 #frame{position:relative;border:1px solid #837359;outline:1px solid #998661;outline-offset:-5px;padding:6px;box-shadow:0 3px 12px #36220e15;background:#fbf3df77;display:grid;place-items:center}
-video{width:100%;height:auto;max-height:calc(100svh - 268px);min-height:100px;display:block;object-fit:contain;cursor:pointer;aspect-ratio:1440/536}
+video{width:100%;height:auto;max-height:calc(100svh - 268px);min-height:100px;display:block;object-fit:contain;cursor:pointer;aspect-ratio:2904/1080}
 #status{position:absolute;color:white;background:#342a1fc7;padding:10px 14px;text-align:center}
 #status:empty{display:none}
 #caption{display:grid;place-items:center;text-align:center;font-style:italic;font-size:clamp(20px,2.1vw,32px);height:clamp(60px,8vh,82px);line-height:1.12}
@@ -137,7 +137,7 @@ nav button,.labels button,#browse button{width:42px;height:44px}
 #chapters{--cols:6;display:grid;grid-auto-flow:column;gap:16px;grid-auto-columns:calc((100% + 16px)/var(--cols) - 16px);overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;padding:3px 0 6px}
 #chapters::-webkit-scrollbar{display:none}
 #chapters button{display:block;text-align:left;scroll-snap-align:start;min-width:0}
-#chapters img{width:100%;display:block;aspect-ratio:1440/536;object-fit:cover;border:1px solid #947c56c7;box-shadow:0 2px 5px #43301212}
+#chapters img{width:100%;display:block;aspect-ratio:2904/1080;object-fit:cover;border:1px solid #947c56c7;box-shadow:0 2px 5px #43301212}
 #chapters button[aria-current=true] img{outline:2px solid var(--teal);outline-offset:-2px}
 .meta{display:flex;justify-content:space-between;align-items:baseline;gap:3px;padding:8px 1px 4px}
 .name{font-size:17px}.stamp{font-size:11px}
@@ -147,7 +147,7 @@ nav button,.labels button,#browse button{width:42px;height:44px}
 #lines button[aria-current=true]{background:#22494412;color:var(--teal);font-style:italic}
 [hidden]{display:none!important}
 #deck.full{position:fixed;inset:0;background:var(--paper);display:flex;flex-direction:column;justify-content:center;z-index:10;padding:10px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
-.full #frame{flex:0 1 auto;aspect-ratio:1440/536;min-height:0;display:flex;align-items:center;justify-content:center;border:0;outline:0;padding:0;background:none;box-shadow:none}
+.full #frame{flex:0 1 auto;aspect-ratio:2904/1080;min-height:0;display:flex;align-items:center;justify-content:center;border:0;outline:0;padding:0;background:none;box-shadow:none}
 .full .transport,.full #caption{flex-shrink:0}
 .full video{height:100%;max-height:none;min-height:0}
 .full .transport{padding:0 8px 3px}
@@ -214,7 +214,7 @@ video{max-height:calc(100svh - 178px)}#caption{height:42px;font-size:20px}.trans
 </section>
 <noscript>Open this review in a browser with JavaScript enabled.</noscript>
 </main>
-`.replace('@paper',paper).replace('@poster',still(0,1440)).replace('@rocketbox',rocketbox);
+`.replace('@paper',paper).replace('@poster',still(0,2904)).replace('@rocketbox',rocketbox);
 
 function review(score) {
   'use strict';
@@ -431,8 +431,8 @@ function review(score) {
     else if(k==='arrowright' || k==='arrowleft') seek(film.currentTime+(k==='arrowright'?1:-1)*(e.shiftKey?1:5));
     else if(k===',' || k==='.'){
       film.pause();
-      const i=Math.floor(film.currentTime*24+.00001)+(k==='.'?1:-1);
-      seek((Math.max(0,Math.min(6639,i))+.5)/24);
+      const i=Math.floor(film.currentTime*30+.00001)+(k==='.'?1:-1);
+      seek((Math.max(0,Math.min(8299,i))+.5)/30);
     }
     else if(k==='home') seek(0);
     else if(k==='end') seek(duration);

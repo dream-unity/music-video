@@ -20,14 +20,20 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-FPS = 24
-FRAMES = 6640
-# The web player prefetches a two-second opener followed by 6 s per request.
-STARTS = [0] + list(range(2 * FPS, FRAMES, 6 * FPS))
+FPS = 30
+FRAMES = 8300
+CLOCK = 15360
+GOP = 2 * FPS
+# The opener is one closed GOP. Later requests bundle up to three GOPs to
+# cut network round trips while retaining precise two-second seek points.
+STARTS = [0] + list(range(GOP, FRAMES, 3 * GOP))
 BOUNDARIES = list(zip(STARTS, STARTS[1:] + [FRAMES]))
+# Both encodes preserve the 121:45 composition. The lower bandwidth variant
+# fits a Level 4.0 decoder by storing non-square samples, like anamorphic film.
+# width, height, sample aspect ratio, AVC level, kbps, peak, buffer, encoder threads
 VARIANTS = {
-    'wide': (1920, 714, '4.0', 2700, 3200, 4000, 6),
-    'small': (864, 322, '3.0', 540, 660, 920, 2),
+    'wide': (2904, 1080, '1/1', '5.0', 5200, 6600, 8800, 5),
+    'small': (1920, 1080, '121/80', '4.0', 2700, 3200, 4100, 3),
 }
 
 
@@ -42,13 +48,15 @@ def probe(path, fields, data=None):
 
 
 def check_master(path):
-    info = probe(path, 'stream=codec_type,nb_frames,start_time,duration,avg_frame_rate,width,height')
+    info = probe(path, 'stream=codec_type,nb_frames,start_time,duration,avg_frame_rate,width,height,time_base')
     videos = [i for i in info['streams'] if i['codec_type'] == 'video']
     verify(len(videos) == 1, 'The master needs exactly one video stream')
     video = videos[0]
-    verify(video.get('nb_frames') == str(FRAMES) and video['avg_frame_rate'] == '24/1',
-           'Expected 6640 frames at 24 fps')
-    verify((video['width'], video['height']) == VARIANTS['wide'][:2], 'Expected 1920 × 714 master')
+    verify(video.get('nb_frames') == str(FRAMES) and video['avg_frame_rate'] == f'{FPS}/1',
+           f'Expected {FRAMES} frames at {FPS} fps')
+    verify((video['width'], video['height']) == VARIANTS['wide'][:2], 'Expected 2904 × 1080 master')
+    verify(video['time_base'] == f'1/{CLOCK}' and abs(float(video['duration']) - FRAMES / FPS) < 1 / CLOCK,
+           'Incorrect master clock or duration')
     verify(float(video['start_time']) == 0, 'Video must start at zero')
     for version in ['true-nature.mp3', 'true-nature-stream.mp3']:
         song = ROOT / 'assets' / version
@@ -58,7 +66,7 @@ def check_master(path):
 
 def normalize_header(header):
     # FFmpeg compensates B-frame reordering with the media edit. A separate
-    # initial *empty* edit can add 83 ms of silence to both HLS and MSE.
+    # initial *empty* edit can delay the first frame on both HLS and MSE.
     # Clear only that empty edit. Reject unsupported box layouts.
     buf = bytearray(header)
     pos = buf.find(b'elst')
@@ -70,33 +78,69 @@ def normalize_header(header):
     return bytes(buf)
 
 
+def package_fragments(raw, out):
+    """Write one HLS segment per request, keeping the internal random access points."""
+    playlist = (raw / 'index.m3u8').read_text()
+    parts = re.findall(r'#EXTINF:([.0-9]+),\s+([0-9]+\.m4s)', playlist)
+    verify(len(parts) == math.ceil(FRAMES / GOP), 'Unexpected closed GOP count')
+    prefix = playlist.split('#EXTINF:', 1)[0]
+    verify('#EXT-X-INDEPENDENT-SEGMENTS' in prefix and '#EXT-X-TARGETDURATION:2\n' in prefix
+           and 'URI="init.mp4"' in prefix, 'Unexpected fMP4 playlist layout')
+    prefix = prefix.replace('#EXT-X-TARGETDURATION:2\n', '#EXT-X-TARGETDURATION:6\n')
+    lines = [prefix.replace('URI="init.mp4"', 'URI="start.mp4"')]
+    for index, (start, end) in enumerate(BOUNDARIES):
+        name = f'{index:02d}.m4s'
+        with (out / name).open('wb') as merged:
+            for first in range(start, end, GOP):
+                duration, fragment = parts[first // GOP]
+                count = min(GOP, end - first)
+                verify(abs(float(duration) - count / FPS) < 1e-6, f'Bad GOP duration in {fragment}')
+                data = (raw / fragment).read_bytes()
+                # Only the segment type is shared. Each sidx is relative to
+                # its own moof/mdat, so the time and byte offsets stay valid.
+                size = int.from_bytes(data[:4], 'big')
+                verify(data[4:8] == b'styp' and 8 <= size <= len(data) - 52
+                       and data[size + 4:size + 9] == b'sidx\x01', f'Unexpected fragment {fragment}')
+                scale, timestamp = struct.unpack_from('>IQ', data, size + 16)
+                length, = struct.unpack_from('>I', data, size + 44)
+                verify(scale == CLOCK and timestamp * FPS == first * CLOCK
+                       and length * FPS == count * CLOCK, f'Incorrect seek index in {fragment}')
+                merged.write(data if first == start else data[size:])
+        lines.append(f'#EXTINF:{(end - start) / FPS:.6f},\n{name}\n')
+    lines.append('#EXT-X-ENDLIST\n')
+    (out / 'index.m3u8').write_text(''.join(lines))
+
+
 def encode(master, root, name):
-    width, height, level, rate, peak, buffer, threads = VARIANTS[name]
+    width, height, sar, level, rate, peak, buffer, threads = VARIANTS[name]
     out = root / name
     out.mkdir()
-    # Force exactly the keys the web player requests. HLS cuts on the next
-    # available key, so the 2 s threshold also serves the later 6 s shots.
+    raw = out / 'parts'
+    raw.mkdir()
+    # The default setsar denominator limit rounds 121:80, skewing the
+    # circles during quality changes. Keep the exact display geometry.
     subprocess.run([
-        'ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-threads', '2',
-        '-i', str(master), '-map', '0:v:0', '-map_metadata', '-1', '-map_chapters', '-1',
+        'ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-threads', '1',
+        '-i', str(Path(master).resolve()), '-map', '0:v:0', '-map_metadata', '-1', '-map_chapters', '-1',
         '-an', '-sn', '-dn', '-filter_threads', '1',
-        '-vf', f'scale={width}:{height}:flags=lanczos,setsar=1',
+        '-vf', f'scale={width}:{height}:flags=lanczos,setsar={sar}:max=200',
         '-c:v', 'libx264', '-profile:v', 'high', '-level:v', level, '-pix_fmt', 'yuv420p',
-        '-preset', 'fast', '-threads', str(threads), '-g', '144', '-sc_threshold', '0',
-        '-flags', '+cgop', '-force_key_frames', ','.join(str(f // FPS) for f in STARTS[1:]),
+        '-preset', 'medium', '-threads', str(threads), '-g', str(GOP), '-sc_threshold', '0',
+        '-flags', '+cgop', '-fps_mode', 'passthrough',
         '-b:v', f'{rate}k', '-maxrate', f'{peak}k', '-bufsize', f'{buffer}k',
         '-f', 'hls', '-hls_segment_type', 'fmp4', '-hls_time', '2', '-hls_list_size', '0',
+        '-hls_segment_options', f'video_track_timescale={CLOCK}',
         '-hls_playlist_type', 'vod', '-hls_flags', 'independent_segments',
         '-hls_segment_filename', '%02d.m4s', 'index.m3u8'
-    ], cwd=out, check=True)
-    raw = (out / 'init.mp4').read_bytes()
-    header = normalize_header(raw)
+    ], cwd=raw, check=True)
+    (raw / 'init.mp4').replace(out / 'init.mp4')
+    header = normalize_header((out / 'init.mp4').read_bytes())
     (out / 'start.mp4').write_bytes(header)
-    playlist = out / 'index.m3u8'
-    content = playlist.read_text().replace('URI="init.mp4"', 'URI="start.mp4"')
-    playlist.write_text(content)
+    package_fragments(raw, out)
+    shutil.rmtree(raw)
+    content = (out / 'index.m3u8').read_text()
     entries = re.findall(r'#EXTINF:([.0-9]+),\s+([0-9]+\.m4s)', content)
-    verify(len(entries) == len(BOUNDARIES) == 47, f'{name} segment count')
+    verify(len(entries) == len(BOUNDARIES), f'{name} segment count')
     film = bytearray(header)
     rates = []
     for i, ((duration, item), (first, end)) in enumerate(zip(entries, BOUNDARIES)):
@@ -106,17 +150,21 @@ def encode(master, root, name):
         rates.append(len(chunk) * 8 * FPS / (end - first))
         film.extend(chunk)
     details = probe('pipe:0',
-        'stream=codec_name,profile,level,width,height,start_time,time_base:packet=pts,dts,duration,flags', film)
+        'stream=codec_name,profile,level,width,height,sample_aspect_ratio,display_aspect_ratio,'
+        'start_time,time_base:packet=pts,dts,duration,flags', film)
     verify(len(details['streams']) == 1, 'Expected silent video track')
     stream = details['streams'][0]
     verify(stream['codec_name'] == 'h264' and stream['profile'] == 'High' and
            stream['level'] == int(level.replace('.', '')), 'MSE format mismatch')
     verify(stream['width'] == width and stream['height'] == height, 'Invalid dimensions')
-    verify(float(stream['start_time']) == 0 and stream['time_base'] == '1/12288', 'Incorrect movie clock')
+    verify(stream['sample_aspect_ratio'] == sar.replace('/', ':') and stream['display_aspect_ratio'] == '121:45',
+           f'{name} presentation geometry mismatch')
+    verify(float(stream['start_time']) == 0 and stream['time_base'] == f'1/{CLOCK}', 'Incorrect movie clock')
     packets = details['packets']
-    ticks = 12288 // FPS
+    ticks = CLOCK // FPS
     verify(len(packets) == FRAMES, 'Incorrect frame count')
-    for first, end in BOUNDARIES:
+    for first in range(0, FRAMES, GOP):
+        end = min(first + GOP, FRAMES)
         group = packets[first:end]
         verify('K' in group[0]['flags'] and group[0]['pts'] == first * ticks, 'Missing leading keyframe')
         verify(sorted(p['pts'] for p in group) == list(range(first * ticks, end * ticks, ticks)),
@@ -129,7 +177,7 @@ def encode(master, root, name):
     avgbps = math.ceil((len(film) - len(header)) * 8 * FPS / FRAMES)
     codec = 'avc1.6400' + format(stream['level'], '02x')
     entry = (f'#EXT-X-STREAM-INF:BANDWIDTH={maxbps},AVERAGE-BANDWIDTH={avgbps},'
-             f'RESOLUTION={width}x{height},FRAME-RATE=24.000,CODECS="{codec}"\n'
+             f'RESOLUTION={width}x{height},FRAME-RATE={FPS:.3f},CODECS="{codec}"\n'
              f'{name}/index.m3u8?v=2\n')
     print(f'{name}: {len(entries)} shards, {len(packets)} frames, {len(film)} bytes, {avgbps} bps', flush=True)
     return name, base64.b64encode(header).decode('ascii'), entry
@@ -213,7 +261,7 @@ def make_stage(master, destination):
 <script defer src="/music-video/player.js"></script></head>
 <body><main id="view-journey"><div id="homepage-feature"></div></main></body></html>''')
     files = [f for f in assets.rglob('*') if f.is_file()]
-    verify(len(files) == 106, 'Unexpected staged asset count')
+    verify(len(files) == 109, 'Unexpected staged asset count')
     print(f'Staged {revision} with {len(files)} assets in {destination}', flush=True)
     return module
 

@@ -60,7 +60,7 @@ Texture base,sky,future[3];
 float ridge[W],plasma[W],rad[H][W],coastmask[H][W];
 uint32_t restored[H][W],sea[H][W];
 float unit[16384];
-unsigned int color[4][512];
+unsigned int color[512];
 inline unsigned int rgb(float r,float g,float b){return (255U<<24)|(clamp(int(r+.5f),0,255)<<16)|(clamp(int(g+.5f),0,255)<<8)|(clamp(int(b+.5f),0,255));}
 inline float sn(float a){return unit[(int(a*2607.5946f))&16383];}
 const Pt ridgepts[]={{0,64},{17,64},{29,76},{45,62},{53,57},{69,64},{78,53},{93,60},{111,43},{121,32},{131,38},{164,8},{188,29},{204,34},{215,54},{232,52},{235,58},{247,56},{282,100},{307,124},{318,117},{332,127},{352,117},{366,110},{380,123},{399,138},{408,141},{425,149},{439,149},{449,163},{472,166},{484,182},{498,181},{510,184},{527,192},{543,200},{1441,200}};
@@ -177,10 +177,7 @@ void atmosphere(cairo_t*cr,const Grade &k) {
    float y=i*.5f,z=y/255.f;
    float s=1+warm*.22-.65*glacier-.8*k.ash;
    float p=1.0f-.48f*abs(z-.58f);
-   color[0][i]=rgb(y+16*p*s,y+.4*p,y-21*p*s);
-   color[1][i]=rgb(y+13*p*s-30*n,y+2*p-7*n,y-19*p*s+26*n);
-   color[2][i]=rgb(y+15*p*s-8*n,y+2*p-3*n,y-21*p*s+9*n);
-   color[3][i]=rgb(y+27*p,y+4*p,y-24*p);
+   color[i]=rgb(y+16*p*s,y+.4*p,y-21*p*s);
  }
  float phase=t*.132+sin(t*.083)*1.62;
  float sunX=988+280*sin(phase),sunY=184-135*abs(cos(phase));
@@ -273,12 +270,17 @@ void atmosphere(cairo_t*cr,const Grade &k) {
       float mirror=E(290,335,y)*E(434,372,y)*flare[x]*(9+8*sn(.068*x+y*2.7+t*2.35));
       float outside=E(143,188,r);
       L+=outside*(gleam*field+mirror+light[x]*(1-field)*E(434,218,y)+4.8f*shaft[x]);
-      int grade=(field>.001&&n>.001)?1:(y>271&&r>157?2:0);
-      if(grade==1 && field<.9999){float v=fcl(n*field);p[x]=rgb(L+14-31*v,L+1-9*v,L-19+27*v);}
-      else if(dusk[x]>.029f && y<351 && outside>.01f && grade==0){
-          float warm=dusk[x]*outside*E(351,121,y);
-          p[x]=rgb(L+14+21*warm,L+1+2*warm,L-19-22*warm);
-      }else p[x]=color[grade][clamp(int(2*L),0,511)];
+      // Wet rocks pick up cool ocean light gradually. A hard switch by
+      // scanline left a visible horizontal stripe across dark mountains.
+      float surf=E(206,339,y)*E(142,177,r);
+      float nightTint=n*field;
+      float sunset=dusk[x]*outside*E(351,121,y)*(1-field)*(1-surf);
+      int level=clamp(int(2*L),0,511);
+      const unsigned plate=color[level];
+      float blue=n*surf;
+      p[x]=rgb(((plate>>16)&255)+21*sunset-31*nightTint-8*blue,
+               ((plate>>8)&255)+2*sunset-9*nightTint-3*blue,
+               (plate&255)-22*sunset+27*nightTint+10*blue);
     }
  }
  pelagic(data,t);

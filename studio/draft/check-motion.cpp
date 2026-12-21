@@ -4,11 +4,11 @@
 #include <stdexcept>
 int main(){
  using namespace man;
- int frames=6640; double maxMotion=0,maxTouch=0; double t0=0;
+ int frames=8300; double maxMotion=0,maxTouch=0; double t0=0;
  double slip=0,driftwood=0;
  auto prev=frameAt(0.);
  for(int i=1;i<frames;++i){
-   const double t=i/24.;
+   const double t=i/30.;
    const auto &p=frameAt(t);
    for(int b=0;b<80;b++){
       double travel=(p.p[b]-prev.p[b]).len();
@@ -22,7 +22,7 @@ int main(){
     }
    }
    // The contact point should remain stationary in world space while
-   // a sole bears weight, even when the camera and torso are moving.
+   // a sole bears weight, as the torso or arms move.
    for(int j:{0,1}){
      const V a=prev.footprint[j],b=p.footprint[j];
      if(std::abs(a.z)<.1&&std::abs(b.z)<.1)slip=std::max(slip,std::hypot(a.x-b.x,a.y-b.y));
@@ -32,6 +32,7 @@ int main(){
      driftwood=std::max(driftwood,hypot(grip.x-478,grip.y-285));
    }
    const auto camera=lens::at(t);
+   if(camera.z!=1. || camera.x!=720. || camera.y!=268.) throw std::runtime_error("camera moved");
    if(camera.x-720/camera.z<-.001 || camera.y-268/camera.z<-.001 ||
        camera.x+720/camera.z>1440.001 || camera.y+268/camera.z>536.001)
          throw std::runtime_error("camera crop exceeds plate");

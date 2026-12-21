@@ -11,22 +11,22 @@ function inspect(file,width) {
   const {streams,chapters}=probe('-show_streams','-show_chapters');
   const [video,audio,subs]=streams;
   assert.equal(video.width,width);
-  assert.equal(+video.nb_frames,6640);
+  assert.equal(+video.nb_frames,8300);
   assert.equal(video.codec_name,'h264');
-  assert.equal(video.avg_frame_rate,'24/1');
+  assert.equal(video.avg_frame_rate,'30/1');
   assert.equal(+video.start_time,0);
   assert.equal(+audio.start_time,0);
   assert.equal(audio.codec_name,'aac');
-  assert(Math.abs(+video.duration-audio.duration)<1/24);
+  assert(Math.abs(+video.duration-audio.duration)<1/30);
   assert.equal(subs.codec_name,'mov_text');
   assert.equal(chapters.length,17);
   const packets=probe('-select_streams','v:0','-show_packets','-show_entries','packet=pts_time,flags').packets;
   packets.sort((a,b)=>a.pts_time-b.pts_time);
   let lastKey=-1;
   packets.forEach(({pts_time,flags},i)=>{
-    assert(Math.abs(i/24-pts_time)<.00001);
+    assert(Math.abs(i/30-pts_time)<.00001);
     if(flags.includes('K')) lastKey=i;
-    assert(lastKey>=0 && i-lastKey<48);
+    assert(lastKey>=0 && i-lastKey<60);
   });
   const sub=run('ffmpeg',['-v','error','-i',file,'-map','0:s:0','-f','srt','-'],{encoding:'utf8'});
   let rows=sub.trim().split(/\r?\n\r?\n/);
@@ -37,9 +37,9 @@ function inspect(file,width) {
      let [h,m,s,ms]=range.split(' ')[0].split(/[:,]/).map(Number);
      assert(Math.abs(h*3600+m*60+s+ms/1000-lines[i][1])<.002);
   });
-  console.log(file,'has 6,640 consecutive frames, aligned audio, 17 chapters, 66 captions');
+  console.log(file,'has 8,300 consecutive frames, aligned audio, 17 chapters, 66 captions');
 }
-inspect('draft/True-Nature-The-Living-Shore.mp4',1920);
+inspect('draft/True-Nature-The-Living-Shore.mp4',2904);
 inspect('draft/parts/review.mp4',1152);
 const page=fs.readFileSync('draft/True-Nature-Review.html','utf8');
 const src=page.split('id="media">data:video/mp4;base64,')[1].split('<')[0];

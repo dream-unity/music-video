@@ -32,6 +32,14 @@ async function exercise() {
   if (!audio || !play || !slider || !el('.coast-print')) throw Error('Incomplete homepage feature');
   const hosted = url => new URL(url,location.href).pathname.startsWith('/music-video/');
   if (![el('.coast-print').src,audio.dataset.stream,audio.dataset.src].every(hosted)) throw Error('Wrong asset path');
+  const picture=el('.coast-print');
+  await until(()=>picture.complete && picture.parentElement.classList.contains('printed'),'Decode print');
+  if(picture.naturalWidth!==2904 || picture.naturalHeight!==1080) throw Error('Low-resolution print');
+  const frame=el('.coast-frame');
+  const rect=frame.getBoundingClientRect();
+  const available=el('#homepage-feature').getBoundingClientRect();
+  if(Math.abs(rect.left-available.left)>.1 || Math.abs(rect.right-available.right)>.1 ||
+    Math.abs(rect.height-rect.width*1080/2904)>.1) throw Error('Unexpected edge or aspect on the coast');
   const start=performance.now();
   click();
   await until(()=>audio.currentTime>0,'Start audio');
@@ -40,6 +48,12 @@ async function exercise() {
   await until(()=>el('video')?.currentTime>0,'First moving frame');
   const v=el('video'),firstMotion=Math.round(performance.now()-start);
   await until(()=>audio.currentTime>3&&sync()&&!v.paused,'First boundary');
+  const checkFrame=()=>{
+    if (v.videoHeight!==1080 || v.videoWidth<1920) throw Error('Unexpected video resolution');
+    if (Math.abs(v.getBoundingClientRect().width-rect.width)>.1 ||
+        !frame.classList.contains('filming')) throw Error('Missing film or changed framing');
+  };
+  checkFrame();
   const jump=t=>{
     slider.value=t;
     slider.dispatchEvent(new Event('input',{bubbles:true}));
@@ -49,6 +63,16 @@ async function exercise() {
   await until(()=>audio.currentTime>24.5&&sync()&&!v.paused,'Old handoff point');
   click();
   await until(()=>audio.paused&&v.paused,'Pause');
+  el('.nature-cc').click();
+  for (const [time,text] of [[21,'Salt on the wooden rail'],[26,'Rain in the cane']]) {
+    jump(time);
+    await until(()=>Math.abs(audio.currentTime-time)<.1 && sync() &&
+      el('.nature-lyric').textContent===text && frame.classList.contains('filming'),'Caption and video at '+time);
+    checkFrame();
+  }
+  el('.nature-cc').click();
+  jump(276.6);
+  await until(()=>audio.currentTime>276.5 && v.currentTime>276.4 && sync(),'Final paused frame');
   jump(114);
   await until(()=>Math.abs(audio.currentTime-114)<.1&&sync(),'Paused seek');
   click();
@@ -115,7 +139,7 @@ async function check(width){
     const url='http://127.0.0.1:'+server.address().port+'/';
     chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage',
       '--user-data-dir='+profile,'--no-first-run','--autoplay-policy=no-user-gesture-required',
-      '--window-size='+width+',900',url],{stdio:'ignore'});
+      '--window-size='+width+','+(width===1280?606:900),url],{stdio:'ignore'});
     chrome.on('error',fail);
     chrome.on('exit',code=>fail(Error('Chrome exited '+code)));
     timer=setTimeout(()=>fail(Error('Playback timed out')),60000);
