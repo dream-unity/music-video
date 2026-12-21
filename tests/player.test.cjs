@@ -969,6 +969,33 @@ test('a later bandwidth drop retries the slow fragment on the same decoder witho
   assert.equal(v.currentTime,.94);
 });
 
+test('a slowdown after a partial append replaces the upcoming group before the buffer runs out',async ()=>{
+  let release,signal;
+  const c=camera({mse:true,paused:false,stream(url,data,abort){
+    if (!url.endsWith('wide/02.m4s')) return;
+    signal=abort;
+    let first=true;
+    return {getReader:()=>({read(){
+      if (first) {
+        first=false;
+        return Promise.resolve({value:data.subarray(0,262144),done:false});
+      }
+      return new Promise(resolve=>{release=()=>resolve({value:data.subarray(262144,327680),done:false})});
+    }})};
+  }});
+  await new Promise(setImmediate);
+  assert.deepEqual(c.parts.slice(0,3),[[0,2],[2,8],[8,10]]);
+  c.advance(1.6);
+  release();
+  await new Promise(setImmediate);
+  assert.ok(signal.aborted);
+  assert.ok(c.requests.includes(filmRoot+'lean/02.m4s'));
+  assert.ok(c.parts.some(([start,end])=>start===8 && end===14));
+  assert.deepEqual(c.seeks,[]);
+  assert.equal(c.videos.length,1);
+  assert.ok(c.classes.has('filming') && !c.videos[0].paused && !c.audio.paused);
+});
+
 test('MSE resumes at the song clock after a delayed fragment instead of playing stale frames',async ()=>{
   let release;
   const c=camera({mse:true,paused:false,hold(url) {

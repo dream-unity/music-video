@@ -1498,9 +1498,14 @@ html.nature-open {overflow:hidden}
             const clock=position();
             const expired=!initial && bytesPerMs<160 && s.partial.has(i) && animate() &&
               !playingSeek && part(clock)===i && clock>s.loadingFrom+.4 && !contains(b.buffered,clock);
+            // A fragment can start quickly, then slow down after its first
+            // frames have already reached the decoder. Replace that partial
+            // group while it is still ahead, before playback reaches the gap.
+            const replaceAhead=runway>1.5 && s.partial.has(i) && animate() && elapsed>1200 &&
+              bytesPerMs<(s.size==='wide'?470:s.size==='small'?244:94);
             if (s.size!=='lean' && !nearEnd && !b.updating &&
                 elapsed>(initial?290:770) && (initial || late) &&
-                (expired || !contains(b.buffered,s.loadingFrom+.1))) {
+                (replaceAhead || expired || !contains(b.buffered,s.loadingFrom+.1))) {
               const openingBytes=313685;
               const low=bytesPerMs<160, medium=bytesPerMs<345;
               const target=low?'lean':medium?'flow':'small';
