@@ -153,7 +153,7 @@ test('the preview stays mounted until the browser has decoded the full image', a
 
 const movieCode = mount('Film');
 const duration=8300/30;
-const filmPath='assets/film/5205d83962ea/';
+const filmPath='assets/film/b2fa161b098f/';
 const filmRoot='music-video/'+filmPath;
 const smallPlaylist=filmRoot+'small/index.m3u8?v=2';
 const adaptivePlaylist=filmRoot+'adaptive.m3u8';
@@ -181,7 +181,7 @@ function ranges(parts) {
   const a=parts.slice();
   return {length:a.length,start:i=>a[i][0],end:i=>a[i][1]};
 }
-function camera({paused=true,t=0,reduced=false,width=1200,deviceScale=1,saveData=false,ready=4,
+function camera({paused=true,t=0,reduced=false,width=1200,deviceScale=1,saveData=false,ready=4,resources=[],
     mse=false,hd=true,hls=true,hold,stream,mediaCapabilities,network={},fail,quota,manualTimers=false}={}) {
   const event=(el,name)=>el.dispatchEvent(new Event(name));
   const element=(props={})=>Object.assign(new EventTarget(),{setAttribute(){},append(){}},props);
@@ -269,7 +269,8 @@ function camera({paused=true,t=0,reduced=false,width=1200,deviceScale=1,saveData
     clearTimeout(id){timers.delete(id)}
   } : {setTimeout,clearTimeout};
   require('node:vm').runInNewContext(movieCode,{document:doc,window:win,innerWidth:width,navigator:{connection,mediaCapabilities},
-    IntersectionObserver:win.IntersectionObserver,MediaSource:win.MediaSource,URL,AbortController,fetch,atob,performance:{now:()=>now},
+    IntersectionObserver:win.IntersectionObserver,MediaSource:win.MediaSource,URL,AbortController,fetch,atob,
+    performance:{now:()=>now,getEntriesByType:type=>type==='resource'?resources:[]},
     ...scheduled});
   function skip(time){audio.currentTime=time;audio.seeking=true;event(audio,'seeking');audio.seeking=false;event(audio,'seeked')}
   function play(){audio.paused=false;event(audio,'play');event(audio,'playing')}
@@ -318,6 +319,27 @@ test('a level 4.0 only decoder gets the anamorphic Full HD stream on its first r
     await new Promise(setImmediate);
     assert.deepEqual(c.codecs,[hd?'video/mp4; codecs="avc1.640032"':'video/mp4; codecs="avc1.640028"']);
     assert.deepEqual(c.headers,[headerFor(hd?'wide':'small')]);
+    assert.equal(c.videos.length,1);
+  }
+});
+
+test('a recent measured slow transfer starts directly in compact 1080p, ignoring cache hits and stale samples',async ()=>{
+  const print={name:'https://example.org/music-video/assets/coast-2904.webp?v=abc',
+    responseStart:-800,responseEnd:0,transferSize:550300,encodedBodySize:550000};
+  const player={...print,name:'https://example.org/music-video/player.js?v=abc',
+    transferSize:28000,encodedBodySize:27700,responseStart:-80};
+  for(const [resources,size] of [
+    [[print],'small'],
+    [[player],'small'],
+    [[{...print,transferSize:0}],'wide'],
+    [[{...print,responseStart:-11000,responseEnd:-10100}],'wide'],
+    [[{...print,name:'https://example.org/elsewhere.gif'}],'wide'],
+    [[player,{...print,responseStart:-120}],'wide']
+  ]) {
+    const c=camera({resources,mse:true,paused:false});
+    await new Promise(setImmediate);
+    assert.equal(c.requests.find(r=>r.startsWith(filmRoot)),filmRoot+size+'/00.m4s');
+    assert.deepEqual(c.headers,[headerFor(size)]);
     assert.equal(c.videos.length,1);
   }
 });
@@ -700,6 +722,28 @@ test('a slow opening transfer selects the compact film before the first wide fra
   assert.deepEqual(c.seeks,[.45]);
 });
 
+test('an achievable compact opener stays on the first shot during a tier change',async ()=>{
+  const bytes=fs.statSync(path.join(root,filmPath,'small/00.m4s')).size;
+  assert.equal(Number(movieCode.match(/const openingBytes=(\d+);/)[1]),bytes);
+  let deliver;
+  const c=camera({mse:true,paused:false,stream(url,data) {
+    if(!url.endsWith('wide/00.m4s'))return;
+    let n=0;
+    return {getReader:()=>({read(){
+      if(!n++)return Promise.resolve({value:data.subarray(0,16384),done:false});
+      return new Promise(resolve=>{deliver=()=>resolve({value:data.subarray(16384,173884),done:false});});
+    }})};
+  }});
+  await new Promise(setImmediate);
+  c.advance(.45);
+  deliver();
+  await new Promise(setImmediate);
+  assert.deepEqual(c.requests.filter(r=>r.startsWith(filmRoot)).slice(0,2),
+      [filmRoot+'wide/00.m4s',filmRoot+'small/00.m4s']);
+  assert.equal(c.videos.length,1);
+  assert.equal(c.audio.currentTime,.45);
+});
+
 test('a constrained opening shares bandwidth with audio without stranding the film on the print',async ()=>{
   for (const saveData of [false,true]) {
     let deliver;
@@ -709,7 +753,7 @@ test('a constrained opening shares bandwidth with audio without stranding the fi
       let n=0;
       return {getReader:()=>({read(){
         if(!n++)return Promise.resolve({value:data.subarray(0,16384),done:false});
-        return new Promise(resolve=>{deliver=()=>resolve({value:data.subarray(16384,173884),done:false});});
+        return new Promise(resolve=>{deliver=()=>resolve({value:data.subarray(16384,61384),done:false});});
       }})};
     }});
     await new Promise(setImmediate);
@@ -1010,6 +1054,25 @@ test('two sustained dropped-frame windows lower decode load while a single busy 
   }
 });
 
+test('persistent decoder overload replaces only distant wide frames, on a closed keyframe',async ()=>{
+  const c=camera({mse:true,paused:false});
+  await new Promise(setImmediate);
+  let total=0;
+  c.videos[0].getVideoPlaybackQuality=()=>({totalVideoFrames:total,droppedVideoFrames:total/6});
+  for (let i=0;i<3;i++) {
+    total+=54;
+    c.advance(1.8);
+    await new Promise(setImmediate);
+  }
+  // At 5.4s the 8s boundary leaves only 2.6s, so protect through 14s.
+  assert.deepEqual(c.trims,[[14,duration]]);
+  assert.equal(c.requests.filter(r=>r.includes('/small/'))[0],filmRoot+'small/03.m4s');
+  assert.deepEqual(c.headers,[headerFor('wide'),headerFor('small')]);
+  assert.equal(c.videos.length,1);
+  assert.deepEqual(c.seeks,[]);
+  assert.ok(c.classes.has('filming') && !c.audio.paused && !c.videos[0].paused);
+});
+
 test('three transient 503s do not strand a playing song at the poster on a browser without HLS',async ()=>{
   for(const segment of ['00.m4s','01.m4s']) {
     let failures=0;
@@ -1047,6 +1110,46 @@ test('a failed source can reconnect on the audio clock without another tap or ne
   c.loaded();c.decoded();
   assert.ok(c.classes.has('filming') && !v.paused && !c.audio.paused);
   assert.equal(v.currentTime,c.audio.currentTime);
+});
+
+test('a denied muted play releases the picture until a new gesture unlocks it',async ()=>{
+  const c=camera({mse:true,paused:false});
+  const video=c.videos[0],play=video.play;
+  video.play=()=>Promise.reject(Object.assign(Error('Blocked'),{name:'NotAllowedError'}));
+  await new Promise(setImmediate);
+  const before=c.requests.length;
+  c.advance(4);
+  await new Promise(setImmediate);
+  assert.equal(c.requests.length,before);
+  assert.ok(video.paused && !c.audio.paused && !c.classes.has('filming'));
+  video.play=play;
+  c.event(c.button,'click');
+  await new Promise(setImmediate);
+  if(video.seeking)c.decoded();
+  assert.ok(!video.paused && c.classes.has('filming'));
+  assert.equal(c.audio.currentTime,video.currentTime);
+});
+
+test('a stalled transfer releases a frozen frame and restores the film on the same clock',async ()=>{
+  let deliver;
+  const c=camera({mse:true,hls:false,paused:false,manualTimers:true,hold(url){
+    if (url.endsWith('01.m4s')) return new Promise(resolve=>{deliver=resolve});
+  }});
+  await new Promise(setImmediate);
+  const v=c.videos[0];
+  c.advance(2.1);
+  c.event(v,'waiting');
+  c.advance(.1);
+  c.advance(1.8);
+  assert.ok(c.classes.has('filming'));
+  c.advance(1.3);
+  assert.ok(!c.classes.has('filming') && v.paused && !c.audio.paused);
+  deliver();
+  await new Promise(setImmediate);
+  if(v.seeking)c.decoded();
+  assert.ok(c.classes.has('filming') && !v.paused);
+  assert.equal(v.currentTime,c.audio.currentTime);
+  assert.equal(c.videos.length,1);
 });
 
 test('an interrupted connection preserves buffered video and resumes at the song position',async ()=>{

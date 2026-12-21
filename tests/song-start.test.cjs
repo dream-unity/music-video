@@ -11,7 +11,7 @@ const fire = (el, type) => el.dispatchEvent(new Event(type));
 
 // Run the actual browser player. A decoder can settle a play() promise and
 // dispatch media events in separate tasks, even after a pause or a new tap.
-function player({online = true, saveData = false, loading = false, latency = 0, effectiveType = '4g', ordinaryGet = false} = {}) {
+function player({online = true, saveData = false, loading = false, latency = 0, effectiveType = '4g', ordinaryGet = false, MediaSource} = {}) {
   let now = 100, serial = 0;
   const timers = new Map();
   function tick(ms) {
@@ -19,7 +19,7 @@ function player({online = true, saveData = false, loading = false, latency = 0, 
     for (;;) {
       const next = [...timers.values()].sort((a,b) => a.at-b.at)[0];
       if (!next || next.at > end) break;
-      now = next.at;
+      now = Math.max(now,next.at); // A delayed timer observes the current clock.
       timers.delete(next.id);
       next.fn();
     }
@@ -45,14 +45,14 @@ function player({online = true, saveData = false, loading = false, latency = 0, 
   const requests = [];
   const downloads = [], revoked = [];
   if (ordinaryGet) Object.assign(window,{
-    AbortController,
+    AbortController, MediaSource, Blob,
     URL:{
       createObjectURL:()=>'blob:local/true-nature',
       revokeObjectURL:url=>revoked.push(url)
     },
     fetch:(path,options)=>new Promise((resolve,reject)=>{
       downloads.push({
-        path,options,reject,
+        path,options,reject,respond:resolve,
         finish(status=200,type='audio/mpeg',size=4427203) {
           resolve({status,blob:async()=>({type,size})});
         }
@@ -580,8 +580,8 @@ test('brief Wi-Fi handovers keep a pending tap and already buffered music in the
   assert.equal(p.audio.paused,true);
 });
 
-function rangeFailure() {
-  const p = player({ordinaryGet:true});
+function rangeFailure(MediaSource) {
+  const p = player({ordinaryGet:true,MediaSource});
   p.tap();
   p.metadata();
   p.playing();
@@ -776,4 +776,257 @@ test('a disrupted ordinary GET retries once the interface returns without losing
   assert.equal(p.audio.currentTime,38.2);
   assert.equal(p.audio.src,'blob:local/true-nature');
   assert.equal(p.busy(),false);
+});
+
+test('an empty media network state on src assignment gets the full first-byte budget', () => {
+  const p = player({ordinaryGet:true});
+  p.audio.networkState = 0;
+  p.tap();
+  p.tick(5400);
+  p.metadata();
+  p.playing();
+  p.audio.currentTime = .2;
+  assert.deepEqual(p.requests.map(r=>r.src),[primary]);
+  assert.equal(p.busy(),false);
+});
+
+test('one short outage can span all three requests even while the browser reports online', async () => {
+  for (const failure of ['gateway','network']) {
+    const p = rangeFailure();
+    if (failure === 'gateway') p.downloads[0].finish(503);
+    else p.downloads[0].reject(new TypeError('Failed to fetch'));
+    await settle();
+    p.tick(900);
+    assert.equal(p.downloads.length,1);
+    assert.equal(p.busy(),true);
+    assert.equal(p.error.textContent,'');
+    p.seek.value = '184.5';
+    fire(p.seek,'input');
+    p.tick(200);
+    assert.equal(p.downloads.length,2);
+    p.downloads[1].finish();
+    await settle();
+    p.metadata();
+    p.playing();
+    assert.equal(p.audio.currentTime,184.5);
+    assert.equal(p.busy(),false);
+  }
+});
+
+test('a pause cancels the delayed retry and a persistent 503 cannot keep trying', async () => {
+  for (const cancel of [true,false]) {
+    const p = rangeFailure();
+    p.downloads[0].finish(503);
+    await settle();
+    if (cancel) p.tap();
+    p.tick(1200);
+    if (!cancel) p.downloads[1].finish(503);
+    await settle();
+    p.tick(120000);
+    assert.equal(p.downloads.length,cancel ? 1 : 2);
+    assert.equal(p.busy(),false);
+    assert.equal(Boolean(p.error.textContent),!cancel);
+    assert.equal(p.audio.paused,true);
+    p.tap();
+    p.metadata();
+    p.playing();
+    assert.equal(p.audio.currentTime,38.2);
+    assert.equal(p.error.textContent,'');
+  }
+});
+
+const recordingBytes = require('node:fs').statSync(
+  require('node:path').join(__dirname,'..','assets','true-nature-stream.mp3')
+).size;
+
+test('only a complete compact MP3 can become the local playable copy', async () => {
+  for (const size of [64000,recordingBytes-1,recordingBytes,recordingBytes+1]) {
+    const p = rangeFailure();
+    p.downloads[0].finish(200,'audio/mp3',size);
+    await settle();
+    assert.equal(p.requests.length,size===recordingBytes ? 3 : 2);
+    assert.equal(Boolean(p.error.textContent),size!==recordingBytes);
+  }
+});
+
+// Exercise the actual asynchronous reader and video-independent audio buffer.
+function copyStream(p) {
+  const request = p.downloads.at(-1);
+  let packets;
+  const body = new ReadableStream({start(controller) { packets = controller; }});
+  request.options.signal.addEventListener('abort',()=>packets.error(new Error('Aborted')));
+  request.respond(new Response(body,{
+    status:206,
+    headers:{
+      'Content-Type':'audio/mp3',
+      'Content-Length':String(recordingBytes),
+      'Content-Range':'bytes 0-' + (recordingBytes - 1) + '/' + recordingBytes
+    }
+  }));
+  return packets;
+}
+
+function mp3Decoder() {
+  const buffer = Object.assign(new EventTarget(), {
+    received:0, batches:0, complete:false,
+    appendBuffer(bytes) {
+      this.received += bytes.length;
+      this.batches++;
+      queueMicrotask(()=>fire(this,'updateend'));
+    }
+  });
+  buffer.MediaSource = class extends EventTarget {
+    static isTypeSupported(mime) { return mime === 'audio/mpeg'; }
+    constructor() {
+      super();
+      queueMicrotask(()=>fire(this,'sourceopen'));
+    }
+    addSourceBuffer(mime) {
+      assert.equal(mime,'audio/mpeg');
+      return buffer;
+    }
+    endOfStream() { buffer.complete = true; }
+  };
+  return buffer;
+}
+
+test('a slow ordinary transfer starts in batches and preserves paused seeks during download', async () => {
+  const decoder = mp3Decoder();
+  const p = rangeFailure(decoder.MediaSource);
+  const packets = copyStream(p);
+  for (let i=0; i<8; ++i) packets.enqueue(new Uint8Array(8192));
+  await settle();
+  assert.equal(decoder.batches,1);
+  assert.equal(decoder.received,65536);
+  assert.equal(decoder.appendWindowEnd,276.64);
+  assert.equal(p.audio.src,'blob:local/true-nature');
+  p.metadata();
+  p.playing();
+  p.tap();
+  p.seek.value = '153.1';
+  fire(p.seek,'input');
+  fire(p.seek,'change');
+  assert.equal(p.audio.currentTime,153.1);
+  assert.equal(p.audio.paused,true);
+  p.tick(10800);
+  packets.enqueue(new Uint8Array(65536));
+  await settle();
+  p.tick(10800);
+  packets.enqueue(new Uint8Array(recordingBytes-131072));
+  packets.close();
+  await settle();
+  assert.equal(decoder.received,recordingBytes);
+  assert.equal(decoder.complete,true);
+  assert.equal(p.audio.paused,true);
+  assert.equal(p.error.textContent,'');
+  p.tap();
+  assert.equal(p.audio.currentTime,153.1);
+  assert.equal(p.audio.paused,false);
+  assert.equal(p.downloads.length,1);
+});
+
+test('a decoder failure mid-transfer falls back once at the last position', async () => {
+  const decoder = mp3Decoder();
+  const p = rangeFailure(decoder.MediaSource);
+  const packets = copyStream(p);
+  packets.enqueue(new Uint8Array(700000));
+  await settle();
+  p.metadata();
+  p.playing();
+  p.audio.currentTime = 41.1;
+  p.fail();
+  await settle();
+  p.tick(1200);
+  assert.equal(p.downloads.length,2);
+  assert.deepEqual(p.revoked,['blob:local/true-nature']);
+  p.downloads[1].finish();
+  await settle();
+  p.metadata();
+  p.playing();
+  assert.equal(p.audio.currentTime,41.1);
+  assert.equal(p.downloads.length,2);
+  assert.equal(p.error.textContent,'');
+});
+
+test('without MP3 MediaSource support an active transfer outlives the original deadline', async () => {
+  const p = rangeFailure();
+  const packets = copyStream(p);
+  for (let i=0; i<3; ++i) {
+    p.tick(7500);
+    packets.enqueue(new Uint8Array(131072));
+    await settle();
+    assert.equal(p.busy(),true);
+    assert.equal(p.requests.length,2);
+  }
+  packets.enqueue(new Uint8Array(recordingBytes-3*131072));
+  packets.close();
+  await settle();
+  p.metadata();
+  p.playing();
+  assert.equal(p.downloads.length,1);
+  assert.equal(p.audio.currentTime,38.2);
+  assert.equal(p.audio.src,'blob:local/true-nature');
+});
+
+test('a short MP3 range can finish before the first progress tick and must retry from zero', () => {
+  const p = player();
+  p.tap();
+  p.metadata();
+  p.playing();
+  p.tick(56);
+  p.audio.currentTime = p.audio.duration;
+  p.audio.paused = p.audio.ended = true;
+  for (const event of ['timeupdate','pause','ended']) fire(p.audio,event);
+  assert.deepEqual(p.requests.map(r=>r.src),[primary,backup]);
+  p.audio.ended = false;
+  p.metadata();
+  p.playing();
+  assert.equal(p.audio.currentTime,0);
+  assert.equal(p.label(),'Pause True Nature');
+  assert.equal(p.error.textContent,'');
+});
+
+test('a truncated native response can report a false end instead of a media error', () => {
+  for (const ending of ['truncated','normal','seek','hidden','delayed']) {
+    const p = player();
+    p.tap();
+    p.metadata();
+    p.playing();
+    p.audio.currentTime = ending === 'normal' ? 276.1 : 3.8;
+    fire(p.audio,'timeupdate');
+    if (ending === 'seek') {
+      p.seek.value = '276.6';
+      fire(p.seek,'input');
+      fire(p.audio,'seeking');
+    }
+    if (ending === 'hidden') p.visibility(true);
+    if (ending === 'delayed') p.freeze(275000);
+    p.audio.currentTime = p.audio.duration;
+    p.audio.paused = p.audio.ended = true;
+    fire(p.audio,'timeupdate');
+    fire(p.audio,'pause');
+    fire(p.audio,'ended');
+    if (ending === 'truncated') {
+      assert.deepEqual(p.requests.map(r=>r.src),[primary,backup]);
+      p.audio.ended = false;
+      p.metadata();
+      p.playing();
+      assert.equal(p.audio.currentTime,3.8);
+      assert.equal(p.busy(),false);
+    } else {
+      assert.equal(p.requests.length,1,ending);
+      assert.equal(p.label(),'Play True Nature');
+    }
+  }
+});
+
+test('a frozen tab cannot automatically retry a long-expired play gesture', async () => {
+  const p = rangeFailure();
+  p.downloads[0].finish(502);
+  await settle();
+  p.freeze(5000);
+  p.tick(100);
+  assert.equal(p.downloads.length,1);
+  assert.equal(p.label(),'Play True Nature');
+  assert.equal(p.audio.paused,true);
 });

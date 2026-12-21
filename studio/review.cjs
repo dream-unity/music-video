@@ -36,11 +36,11 @@ function still(at, width) {
 }
 // Seek to each onset, but sample its thumbnail at the action.
 const markers = [
-  [0, 'First light', 3], [13.12,'The shoreline',15], [19.90,'Salt & rain',23],
+  [0, 'First light', 3], [13.12,'Three generations',15], [19.90,'Salt & rain',23],
   [34.28,'Roots',37], [42.88,'Rising water',48], [56.33,'First seas',63],
   [80,'Landfall',88], [105.84,'Moon river',109], [112.64,'Age of giants',119],
   [137.62,'Impact',143.6], [148.2,'New life',157], [176.38,'Ice age',182],
-  [191.92,'The flood',197], [205.62,'Wood & flame',210], [218.88,'Human ages',228],
+  [191.92,'The crossing',197], [205.62,'Wood & flame',210], [218.88,'The family tree',228],
   [240.04,'The present',246], [261.55,'The meeting',273.9]
 ];
 if (movie === '--markers') {
@@ -76,7 +76,6 @@ const mediaPrefix='data:video/mp4;base64,';
 const score = {lyrics, rests, chapters, duration, prefixSize:mediaPrefix.length,
   wave: wave.map(v=>Math.round(100*Math.pow(v/peak,.76)))};
 const paper = fs.readFileSync(path.join(__dirname,'../assets/parchment-texture.svg')).toString('base64');
-const rocketbox=fs.readFileSync(path.join(__dirname,'LICENSE.md'),'utf8').trim();
 const sheet = `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
@@ -84,9 +83,6 @@ const sheet = `<!doctype html>
 <meta name="theme-color" content="#f2e6ce">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>True Nature · The Living Shore · Release cut</title>
-<!-- Microsoft Rocketbox
-@rocketbox
--->
 <style>
 :root{--ink:#292820;--teal:#1f504c;--umber:#76512e;--muted:#705e47;--line:#ad9977;--thin:#cbbb9d;--paper:linear-gradient(#fff7e961,#f8efd95c),url(data:image/svg+xml;base64,@paper);color:var(--ink);font:16px Georgia,"Times New Roman",serif;background:#f4e8d0}
 *{box-sizing:border-box}
@@ -214,7 +210,7 @@ video{max-height:calc(100svh - 178px)}#caption{height:42px;font-size:20px}.trans
 </section>
 <noscript>Open this review in a browser with JavaScript enabled.</noscript>
 </main>
-`.replace('@paper',paper).replace('@poster',still(0,2904)).replace('@rocketbox',rocketbox);
+`.replace('@paper',paper).replace('@poster',still(0,2904));
 
 function review(score) {
   'use strict';

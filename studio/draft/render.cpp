@@ -1,11 +1,14 @@
 #include "story.hpp"
 #include "wisdom.h"
-#include "contact.h"
 #include "lens.h"
 #include "print.hpp"
 #include "light.hpp"
 #include "fronts.hpp"
 #include "passage.hpp"
+#include "trace.hpp"
+#include "kin.hpp"
+#include "lineage.hpp"
+#include "meeting.hpp"
 using namespace tide;
 cairo_surface_t* compose(cairo_t*c,double t){
  Grade k(t);cairo_save(c);cairo_set_line_cap(c,CAIRO_LINE_CAP_ROUND);cairo_set_line_join(c,CAIRO_LINE_JOIN_ROUND);
@@ -14,22 +17,25 @@ cairo_surface_t* compose(cairo_t*c,double t){
  cairo_restore(c);
  auto view=lens::at(t);
  engraving::project(output,k,view);
+ engraving::summit(output);
  c=cairo_create(output);
  cairo_scale(c,lens::width/1440.,lens::height/536.);
  cairo_set_line_cap(c,CAIRO_LINE_CAP_ROUND);cairo_set_line_join(c,CAIRO_LINE_JOIN_ROUND);
  skyart(c,k);
  tides(c,k);
  banks(c,k);sails(c,k);
- seal(c,k);passage::river(c,t);passage::recovery(c,t);
- plants::distance(c,t);
+ seal(c,k);trace::whorl(c,t);passage::river(c,t);passage::recovery(c,t);
+ lineage::draw(c,t);
+ plants::distance(c,t);trace::seam(c,t,1);
  fauna::draw(c,t);
- basebank(c,k);rail(c,k);plants::draw(c,t);meteor(c,k);flight::draw(c,t);rain(c,k);
- pre(c,k);
- figure(c,k);
- wisdom::draw(c,t);echoportal::draw(c,t,man::tip(t));man::draw(c,t);
- post(c,k);contact::micro(c,t);
+ basebank(c,k);trace::seam(c,t,-1);rail(c,k);kin::draw(c,t);plants::draw(c,t);meteor(c,k);flight::draw(c,t);rain(c,k);
+ pre(c,k);trace::path(c,t);
+ flood(c,k);trace::squall(c,t);
+ wisdom::draw(c,t);meeting::draw(c,t);
+ post(c,k);
  if(cairo_status(c)!=CAIRO_STATUS_SUCCESS)abort();
- cairo_destroy(c);cairo_surface_flush(output);light::finish(output,k,view);return output;
+ cairo_destroy(c);cairo_surface_flush(output);light::finish(output,k,view);
+ engraving::open(output,t);return output;
 }
 int main(int ac,char**av){
  if(ac<3)return 2;

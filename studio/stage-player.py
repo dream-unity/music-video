@@ -117,9 +117,15 @@ def encode(master, root, name):
     out.mkdir()
     raw = out / 'parts'
     raw.mkdir()
+    # The song's initial transfer shares the tablet's downlink. Budget
+    # fewer bits for the soft opening dissolve and ramp up across the
+    # first four requests, maintaining the 1080 lines and every frame.
+    # After the opener the panoramic track always uses full-rate settings.
+    startup = (['-x264-params', 'zones=0,59,b=0.34/60,239,b=0.37/240,419,b=0.47/420,599,b=0.77']
+               if name == 'small' else [])
     # The default setsar denominator limit rounds 121:80, skewing the
     # circles during quality changes. Keep the exact display geometry.
-    subprocess.run([
+    encoder = [
         'ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-threads', '1',
         '-i', str(Path(master).resolve()), '-map', '0:v:0', '-map_metadata', '-1', '-map_chapters', '-1',
         '-an', '-sn', '-dn', '-filter_threads', '1',
@@ -127,12 +133,34 @@ def encode(master, root, name):
         '-c:v', 'libx264', '-profile:v', 'high', '-level:v', level, '-pix_fmt', 'yuv420p',
         '-preset', 'medium', '-threads', str(threads), '-g', str(GOP), '-sc_threshold', '0',
         '-flags', '+cgop', '-fps_mode', 'passthrough',
-        '-b:v', f'{rate}k', '-maxrate', f'{peak}k', '-bufsize', f'{buffer}k',
+    ]
+    output = [
         '-f', 'hls', '-hls_segment_type', 'fmp4', '-hls_time', '2', '-hls_list_size', '0',
         '-hls_segment_options', f'video_track_timescale={CLOCK}',
         '-hls_playlist_type', 'vod', '-hls_flags', 'independent_segments',
         '-hls_segment_filename', '%02d.m4s', 'index.m3u8'
-    ], cwd=raw, check=True)
+    ]
+    def write(target, bitrate, options):
+        subprocess.run(encoder + ['-b:v', f'{bitrate}k', '-maxrate', f'{peak}k',
+                                  '-bufsize', f'{buffer}k'] + options + output, cwd=target, check=True)
+    write(raw, rate, startup)
+    # The opening dissolve sits over an already decoded print. Budget the
+    # first keyframe separately, preserving movement in the first 12 frames.
+    # Require an identical decoder configuration and identical sample clock.
+    with tempfile.TemporaryDirectory() as folder:
+        lead = Path(folder)
+        opening_rate, weight = (1510, '0.62') if name == 'small' else (3900, '0.49')
+        zones = f'0,0,b={weight}/1,12,b=1.12/13,59,b=1.1'
+        write(lead, opening_rate, ['-x264-params', 'ipratio=1.0:fast-pskip=0:zones=' + zones,
+                                   '-frames:v', str(GOP)])
+        base = (raw / 'init.mp4').read_bytes()
+        intro = bytearray((lead / 'init.mp4').read_bytes())
+        # The last field of the btrt box describes average bitrate only.
+        offset = base.find(b'btrt')
+        verify(offset > 0, 'Missing bitrate box')
+        intro[offset+12:offset+16] = base[offset+12:offset+16]
+        verify(intro == base, 'Opener requires a different decoder configuration')
+        shutil.copyfile(lead / '00.m4s', raw / '00.m4s')
     (raw / 'init.mp4').replace(out / 'init.mp4')
     header = normalize_header((out / 'init.mp4').read_bytes())
     (out / 'start.mp4').write_bytes(header)
@@ -213,6 +241,35 @@ def extended_smoke_check(module):
     (module / 'check-playback.mjs').write_text(source)
 
 
+def sequence(master, film, player):
+    """One independent print per lyric or interlude, only for failed video."""
+    interludes = json.loads(re.search(r'const interludes = (\[.*?\]);', player)[1])
+    score = ROOT / 'studio/timings/lyrics.tsv'
+    onsets = sorted(interludes + [float(line.split('\t')[1]) for line in score.read_text().splitlines()])
+    verify(len(onsets) == len(set(onsets)) == 80, 'Review the alternate sequence when changing lyrics')
+    # Sample within the phrase. Place "impact" before the dust cloud and
+    # hold the instant of contact until the first branch emerges.
+    take = {143.1: 143.35, 145.4: 146.2, 267: 267.2, 271.77: 274.4}
+    frames = [round(FPS*take.get(t, t+min(1.4, (end-t)*.43)))
+              for t, end in zip(onsets, onsets[1:]+[FRAMES/FPS])]
+    verify(len(set(frames)) == len(frames) and frames == sorted(frames), 'Invalid print timing')
+    directory = film / 'frames'
+    directory.mkdir()
+    select = 'select=' + '+'.join(f'eq(n\\,{n})' for n in frames)
+    subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-nostdin', '-threads', '1',
+                    '-i', str(master), '-map', '0:v:0', '-filter_threads', '1',
+                    '-vf', select, '-fps_mode', 'vfr', '-c:v', 'libwebp', '-quality', '56',
+                    '-compression_level', '4', '-threads', '1', '-start_number', '0',
+                    str(directory / 'take-%03d.webp')], check=True)
+    for i, t in enumerate(onsets):
+        path = directory / f'take-{i:03d}.webp'
+        data = path.read_bytes()
+        vp8 = data.find(b'VP8 ')
+        verify(0 < vp8 and struct.unpack_from('<HH', data, vp8+14) == (2904, 1080), 'Bad cue print')
+        path.rename(directory / f'{round(t*100)}.webp')
+    print(f'Prepared {len(onsets)} alternate cue prints', flush=True)
+
+
 def make_stage(master, destination):
     player = (ROOT / 'player.js').read_text()
     reference = re.search(r"const filmRoot = 'music-video/assets/film/([0-9a-f]{12})/';", player)
@@ -225,8 +282,10 @@ def make_stage(master, destination):
     for original in (ROOT / 'assets').iterdir():
         if original.is_file():
             shutil.copyfile(original, assets / original.name)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        backup = pool.submit(sequence, master, film, player)
         variants = list(pool.map(lambda name: encode(master, film, name), VARIANTS))
+        backup.result()
     headers = {name: raw for name, raw, _ in variants}
     adaptive = '#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n'
     (film / 'adaptive.m3u8').write_text(adaptive + ''.join(v[2] for v in variants))
@@ -243,9 +302,9 @@ def make_stage(master, destination):
     updated, count = re.subn(r'const headers = \{[^\n]+\};',
                              'const headers = ' + json.dumps(headers, separators=(',', ':')) + ';', updated)
     verify(count == 1, 'Player headers have changed')
-    notice = (ROOT / 'studio' / 'LICENSE.md').read_text()
-    if '/* Traveller adapted from Microsoft Rocketbox.' not in updated:
-        updated += '\n/* Traveller adapted from Microsoft Rocketbox.\n' + notice + '*/\n'
+    compact_size = (film.with_name(revision) / 'small' / '00.m4s').stat().st_size
+    updated, count = re.subn(r'const openingBytes=\d+;', f'const openingBytes={compact_size};', updated)
+    verify(count == 1, 'Missing compact opener length')
     (module / 'player.js').write_text(updated)
     shutil.copytree(ROOT / 'tests', module / 'tests')
     shutil.copytree(ROOT / 'studio' / 'timings', module / 'studio' / 'timings')
@@ -261,7 +320,7 @@ def make_stage(master, destination):
 <script defer src="/music-video/player.js"></script></head>
 <body><main id="view-journey"><div id="homepage-feature"></div></main></body></html>''')
     files = [f for f in assets.rglob('*') if f.is_file()]
-    verify(len(files) == 109, 'Unexpected staged asset count')
+    verify(len(files) == 189, 'Unexpected staged asset count')
     print(f'Staged {revision} with {len(files)} assets in {destination}', flush=True)
     return module
 

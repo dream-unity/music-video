@@ -9,8 +9,8 @@
           <div class="coast-frame">
             <div class="coast-paper">
             <template id="coast-images">
-              <img class="coast-print" loading="lazy" src="music-video/assets/coast-2904.webp?v=343416426367" width="2904" height="1080" alt="Three sketched circles with light shining through the centre on the ocean horizon between a mountain waterfall and a breaking wave" fetchpriority="high" draggable="false">
-              <img class="coast-print" loading="lazy" src="music-video/assets/coast-2904-light.webp?v=702b7fc1cafc" width="2904" height="1080" alt="Three sketched circles with light shining through the centre on the ocean horizon between a mountain waterfall and a breaking wave" fetchpriority="high" draggable="false">
+              <img class="coast-print" loading="lazy" src="music-video/assets/coast-2904.webp?v=4ee2c9563d6a" width="2904" height="1080" alt="Three sketched circles with light shining through the centre on the ocean horizon between a mountain waterfall and a breaking wave" fetchpriority="high" draggable="false">
+              <img class="coast-print" loading="lazy" src="music-video/assets/coast-2904-light.webp?v=042ae5194195" width="2904" height="1080" alt="Three sketched circles with light shining through the centre on the ocean horizon between a mountain waterfall and a breaking wave" fetchpriority="high" draggable="false">
             </template>
             </div>
           </div>
@@ -71,6 +71,12 @@
   position: relative; width: 100%; aspect-ratio: 1819 / 506;
   pointer-events: none;
 }
+/* The parent reserves physical safe areas for its links. Paint through
+   both insets on a landscape tablet without displacing the controls. */
+.coast-hero:not(.nature-theatre) .coast-scene {
+  width:calc(100% + env(safe-area-inset-left,0px) + env(safe-area-inset-right,0px));
+  margin-left:calc(-1 * env(safe-area-inset-left,0px));
+}
 .coast-frame {
   position: absolute; inset: 0 0 auto; aspect-ratio: var(--film-shape);
   overflow: hidden;
@@ -100,7 +106,7 @@
       radial-gradient(ellipse 46% 24% at 50% 21%, #fffefaac, transparent),
       radial-gradient(ellipse 27% 52% at 50% 68%, #fff7cd73, transparent);
     opacity: 0;
-    animation: coast-light 2.4s ease-out;
+    animation: coast-light 2.6s ease-in-out infinite;
   }
   @keyframes coast-light { 0%,100% {opacity:0} 38% {opacity:1} }
 }
@@ -125,7 +131,16 @@
   aspect-ratio: var(--film-shape); min-height: 0;
 }
 `;
-  const playerStyles = `.nature-play[aria-busy="true"] {color:#865119}
+  const playerStyles = `
+.coast-cue {
+  display:block; position:absolute; inset:0; width:100%; height:100%;
+  pointer-events:none;
+}
+.coast-frame.filming .coast-cue { display:none; }
+.coast-paper:not(.printed) {
+  background: /* first paint */ url(data:image/webp;base64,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) center / 100% 100% no-repeat;
+}
+.nature-play[aria-busy="true"] {color:#865119}
 .site-music-panel>summary{display:none}
 body[data-view="practice"] .site-music-panel{width:min(1080px,90%);margin:0 auto}
 body[data-view="practice"] .site-music-panel>summary{display:list-item;cursor:pointer;font-size:13px;color:var(--muted);padding:8px 0;min-height:36px}
@@ -230,6 +245,10 @@ html.nature-open {overflow:hidden}
   min-width:min(100%,305px);padding:0;
 }
 .nature-theatre .coast-stack.with-lyrics {--dock:calc(var(--controls) + clamp(38px,4.2vw,52px))}
+@media(max-height:260px) {
+  /* Keep the controls and captions inside very short landscape windows. */
+  .nature-theatre .coast-stack {min-width:min(100%,250px)}
+}
 .nature-theatre .coast-frame::after {content:none}
 .nature-theatre .coast-frame {background:#f3e9d4}
 .nature-theatre .coast-stack #site-music-panel:not([hidden]) {display:block!important;margin:9px auto;width:min(316px,98%)}
@@ -345,6 +364,7 @@ html.nature-open {overflow:hidden}
       // Explicit failures still switch immediately, without a timer.
       const headerBudget = Math.min(12000, Math.max(slow ? 9500 : 7600, latency * 4 + 600));
       let seekTimer, lastSeek = -Infinity;
+      let heard = 0, heardAt = -Infinity;
       let atTail = false, automaticRewind = 0, lastLabel, lastBusy, lastSecond, lastPosition;
       function update() {
         const t = resume ?? (audio.ended ? 0 : audio.currentTime);
@@ -378,11 +398,19 @@ html.nature-open {overflow:hidden}
         slowChecks = 0;
       }
       function stop(message = '') {
+        // A pause after playback has started keeps the same buffered
+        // recording available for seeking and instant resumption.
+        const keep = recovery?.streaming && !message && !waiting && !audio.error && !audio.ended;
         ++attempt;
         wanted = waiting = atTail = false;
+        heardAt = -Infinity;
         reconnectUntil = 0;
         disarm();
-        if (recovery) {
+        if (recovery && !keep) {
+          if (recovery.streaming) {
+            resume ??= audio.currentTime;
+            restart = true;
+          }
           clearTimeout(recovery.timer);
           recovery.controller?.abort();
           recovery = null;
@@ -421,17 +449,81 @@ html.nature-open {overflow:hidden}
         restart = true;
         stop('Playback interrupted. Tap play to retry.');
       }
-      // Some mobile networks and browser caches fail byte-range requests
-      // for *both* native MP3 URLs. Only then ask once for the compact file
-      // as a normal GET. Use the already authorised element for this copy,
-      // preserving the last audible position and any new waveform gesture.
-      async function downloadSong() {
-        const token = ++attempt;
+      // The compact MP3 has a fixed length. A proxy can return its first
+      // frame and advertise a full song even when most samples are missing.
+      const songBytes = 4427203;
+      const audioType = type => /^audio\/(?:mpeg|mp3)\b/i.test(type);
+      const waitingForCopy = () => recovery && !recovery.streaming;
+      // Some networks block byte-range requests for both copies. An
+      // ordinary GET can still feed the same authorised audio decoder.
+      async function readCopy(response, task) {
+        if (!response.body?.getReader) return response.blob();
+        const type = response.headers.get('Content-Type');
+        const size = Number(response.headers.get('Content-Length'));
+        if (!audioType(type)) throw new Error('Invalid recording');
+        if (size && size !== songBytes) throw new TypeError('Incomplete recording');
+        const reader = response.body.getReader(), signal = task.controller.signal;
+        const data = new Uint8Array(songBytes);
+        let total = 0, written = 0, source, buffer;
+        const progressive = !task.blobOnly && size === songBytes &&
+          window.MediaSource?.isTypeSupported?.('audio/mpeg');
+        const deadline = performance.now() + (progressive ? 330000 : 90000);
+        function waitFor(target, event, begin) {
+          return new Promise((resolve, reject) => {
+            function finish(e) {
+              target.removeEventListener(event, finish);
+              target.removeEventListener('error', finish);
+              signal.removeEventListener('abort', finish);
+              if (e.type === event) resolve();
+              else reject(new Error('Audio stream closed'));
+            }
+            target.addEventListener(event, finish);
+            target.addEventListener('error', finish);
+            signal.addEventListener('abort', finish);
+            begin();
+          });
+        }
+        for (;;) {
+          const {done, value} = await reader.read();
+          if (signal.aborted) throw new Error('Stream cancelled');
+          if (done) break;
+          data.set(value, total);
+          total += value.byteLength;
+          // Batch small packets. Avoid waking the media pipeline for
+          // every network read, and retain useful slow downloads.
+          if (total - written < 65536 && total !== songBytes) continue;
+          clearTimeout(task.timer);
+          const remaining = Math.min(12500, deadline - performance.now());
+          task.timer = setTimeout(() => task.controller.abort(), remaining);
+          if (progressive && (source || total < songBytes)) {
+            if (!source) {
+              source = new window.MediaSource();
+              localSong = window.URL.createObjectURL(source);
+              task.streaming = true;
+              restart = false;
+              await waitFor(source, 'sourceopen', () => play());
+              if (signal.aborted) throw new Error('Stream cancelled');
+              buffer = source.addSourceBuffer('audio/mpeg');
+              // Match the native gapless trim on this 48 kHz recording.
+              source.duration = 276.64;
+              buffer.timestampOffset = -1105 / 48000;
+              buffer.appendWindowEnd = source.duration;
+            }
+            await waitFor(buffer, 'updateend', () => buffer.appendBuffer(data.subarray(written,total)));
+          }
+          written = total;
+        }
+        if (total !== songBytes) throw new TypeError('Incomplete recording');
+        if (!source) return new window.Blob([data], {type});
+        source.endOfStream();
+      }
+      async function downloadSong(retried = false, blobOnly = false) {
+        ++attempt;
         disarm();
         restart = true;
         waiting = true;
         const controller = new window.AbortController();
-        recovery = {controller, timer: setTimeout(interrupted, 18000)};
+        const task = recovery = {controller, blobOnly, timer:setTimeout(interrupted, 18000)};
         audio.removeAttribute('src');
         audio.load();
         update();
@@ -440,27 +532,65 @@ html.nature-open {overflow:hidden}
             mode:'same-origin', redirect:'error', cache:'no-store',
             priority:'high', signal:controller.signal
           });
-          if (token !== attempt || !wanted) return;
-          // A successful partial response or an HTML error page cannot
-          // provide a seekable recording of the full song.
-          if (response.status !== 200) throw new Error('Missing recording');
-          const body = await response.blob();
-          if (token !== attempt || !wanted) return;
-          if (!body.size || !/^audio\/(?:mpeg|mp3)\b/i.test(body.type)) throw new Error('Invalid recording');
-          localSong = window.URL.createObjectURL(body);
-          clearTimeout(recovery.timer);
+          if (task !== recovery) return;
+          const range = response.headers?.get('Content-Range');
+          if ([408,500,502,503,504].includes(response.status) && !response.headers?.get('Retry-After')) {
+            throw new TypeError('Temporary failure');
+          }
+          if (response.status !== 200 &&
+              !(response.status === 206 && range === 'bytes 0-' + (songBytes - 1) + '/' + songBytes)) {
+            throw new Error('Missing recording');
+          }
+          const body = await readCopy(response, task);
+          if (task !== recovery) return;
+          if (!task.streaming) {
+            if (body.size !== songBytes || !audioType(body.type)) throw new Error('Invalid recording');
+            localSong = window.URL.createObjectURL(body);
+          }
+          clearTimeout(task.timer);
           recovery = null;
           restart = false;
-          play();
-        } catch (_) {
-          if (token !== attempt || !wanted) return;
-          if (!isOffline()) { interrupted(); return; }
-          clearTimeout(recovery.timer);
-          recovery = null;
-          recover();
+          if (task.streaming) watchClock();
+          else play();
+        } catch (e) {
+          if (task !== recovery) return;
+          clearTimeout(task.timer);
+          controller.abort();
+          const streamed = task.streaming;
+          if (streamed) {
+            resume ??= audio.currentTime;
+            task.streaming = false;
+            restart = true;
+            ++attempt;
+            audio.removeAttribute('src');
+            audio.load();
+            window.URL.revokeObjectURL(localSong);
+            localSong = null;
+          }
+          if (!wanted || isOffline()) {
+            recovery = null;
+            recover();
+          } else if (!retried && (streamed || e?.name === 'TypeError')) {
+            // The OS can report Wi-Fi throughout an outage. Space the
+            // final retry apart so one short burst cannot defeat every
+            // source. Pause cancels it, and a waveform seek still wins.
+            waiting = true;
+            update();
+            const retryBy = performance.now() + 4000;
+            task.timer = setTimeout(() => {
+              if (!wanted || recovery !== task) return;
+              if (performance.now() > retryBy) interrupted();
+              else downloadSong(true, streamed);
+            }, 1000);
+          } else interrupted();
         }
       }
       function recover() {
+        if (recovery?.streaming) {
+          // The reader owns the retry and the current playback position.
+          recovery.controller.abort();
+          return;
+        }
         if (!wanted || recovery) return;
         resume ??= audio.currentTime;
         if (localSong) { interrupted(); return; }
@@ -502,9 +632,9 @@ html.nature-open {overflow:hidden}
         if (!wanted || recovery || watchdog !== undefined || document.hidden) return;
         const token = attempt;
         const start = resume ?? audio.currentTime, buffered = bufferedThrough(), received = progress;
-        // On the same turn as assigning src, Chrome can still report
-        // NETWORK_NO_SOURCE while its resource selection task is queued.
-        const pendingHeader = !audio.readyState && (audio.networkState === 2 || audio.networkState === 3);
+        // During src selection Chrome may temporarily report EMPTY or
+        // NO_SOURCE before the first LOADING event.
+        const pendingHeader = !audio.readyState && [0,2,3].includes(audio.networkState);
         headerCheck = pendingHeader;
         const delay = pendingHeader ?
           Math.max(900, headerBudget - (performance.now() - requestedAt)) :
@@ -525,7 +655,7 @@ html.nature-open {overflow:hidden}
         }, delay);
       }
       function buffering() {
-        if (!wanted || recovery) return;
+        if (!wanted || waitingForCopy()) return;
         watchClock();
         if (waiting) return;
         waiting = true;
@@ -535,6 +665,7 @@ html.nature-open {overflow:hidden}
         const token = ++attempt;
         disarm();
         automaticRewind = 0;
+        heardAt = -Infinity;
         wanted = true;
         waiting = false;
         error.textContent = '';
@@ -583,7 +714,7 @@ html.nature-open {overflow:hidden}
       function applySeek() {
         clearTimeout(seekTimer);
         seekTimer = undefined;
-        if (!recovery && resume !== null && audio.readyState >= 1) {
+        if (!waitingForCopy() && resume !== null && audio.readyState >= 1) {
           const position = Math.min(resume, audio.duration || resume);
           resume = null;
           if (Math.abs(audio.currentTime - position) > .001) {
@@ -599,7 +730,7 @@ html.nature-open {overflow:hidden}
         keepSession();
         atTail = false;
         resume = Number(seek.value);
-        if (recovery) { update(); return; }
+        if (waitingForCopy()) { update(); return; }
         if (audio.preload === 'none') audio.preload = 'metadata';
         connect(retrySource());
         // Show every drag position immediately, but avoid issuing a
@@ -628,7 +759,14 @@ html.nature-open {overflow:hidden}
         }
       });
       function playing() {
-        if (recovery || suppressRestart() || !wanted || audio.paused || audio.seeking || audio.readyState < 2) return;
+        if (waitingForCopy() || suppressRestart() || !wanted || audio.paused || audio.seeking || audio.readyState < 2) return;
+        // A partial response can contain a valid duration but end before
+        // the first timeupdate. Anchor the false-end check at first sound
+        // and again after a deliberate seek, even at time zero.
+        if (!Number.isFinite(heardAt) && !audio.ended && audio.currentTime < audio.duration - .35) {
+          heard = audio.currentTime;
+          heardAt = performance.now();
+        }
         // Switch from a first-byte deadline to the playback clock once.
         // Repeated waiting/playing events alone must not postpone a stall.
         if (headerCheck) disarm();
@@ -648,6 +786,7 @@ html.nature-open {overflow:hidden}
         if (wanted && audio.readyState >= 3) playing();
       });
       audio.addEventListener('seeking', () => {
+        heardAt = -Infinity;
         // Some mobile decoders rewind on their own before "ended".
         // An intentional waveform seek clears atTail first.
         if (atTail && wanted && audio.currentTime === 0) {
@@ -661,6 +800,10 @@ html.nature-open {overflow:hidden}
       audio.addEventListener('timeupdate', () => {
         if (audio.ended && !audio.paused) audio.pause();
         atTail = wanted && !audio.seeking && audio.currentTime >= audio.duration - .35;
+        if (wanted && !atTail && !audio.paused && !audio.seeking && audio.currentTime > 0) {
+          heard = audio.currentTime;
+          heardAt = performance.now();
+        }
         if (waiting && !audio.seeking && !audio.paused && audio.currentTime > 0 && audio.readyState >= 3) {
           playing();
           return;
@@ -668,10 +811,21 @@ html.nature-open {overflow:hidden}
         update();
       });
       audio.addEventListener('pause', () => {
-        if (!recovery && wanted && audio.paused && !audio.error && !audio.ended) stop();
+        if (!waitingForCopy() && wanted && audio.paused && !audio.error && !audio.ended) stop();
       });
       audio.addEventListener('ended', () => {
         if (!audio.ended) return;
+        // A truncated native MP3 can jump straight from its last sample
+        // to the advertised duration with no error. Recover only when
+        // normal playback cannot account for the jump. A seek resets it.
+        const elapsed = (performance.now() - heardAt) * Math.max(1, audio.playbackRate || 1) / 1000;
+        if (wanted && !localSong && !document.hidden && !audio.seeking &&
+            resume === null && audio.currentTime - heard > elapsed + 2) {
+          atTail = false;
+          resume = heard;
+          recover();
+          return;
+        }
         resume = null;
         stop();
       });
@@ -762,7 +916,8 @@ html.nature-open {overflow:hidden}
     // after switching to fast Wi-Fi. Measure the actual transfers instead.
     let limited=Boolean(net?.saveData);
     // Keep the playlist, decoder header and every frame on the same film revision.
-    const filmRoot = 'music-video/assets/film/5205d83962ea/';
+    const filmRoot = 'music-video/assets/film/b2fa161b098f/';
+    if(frame.dataset)frame.dataset.frames=filmRoot+'frames/';
     const fps=30, duration=8300/fps, end=46;
     const part = t => t < 2 ? 0 : Math.min(end, 1 + Math.floor((t-2)/6));
     const start = i => i === 0 ? 0 : 2 + (i-1)*6;
@@ -842,6 +997,7 @@ html.nature-open {overflow:hidden}
       if (track) {
         track.quality=null;
         track.holdSince=0;
+        track.frozenAt=null;
       }
       if (film && !film.paused) film.pause();
       if (reset) frame.classList.remove('filming','first-swell');
@@ -1009,6 +1165,11 @@ html.nature-open {overflow:hidden}
             // the remaining transfer will overrun the current buffer.
             const runway=Math.max(0,start(i)-position());
             const late=!expected || remaining/bytesPerMs>Math.max(0,runway-.75)*1000;
+            // Hide the next round trip behind this segment's last packets
+            // on thin links, without launching two full downloads at once.
+            if (!initial && s.size==='small' && !s.next && nearEnd &&
+                start(i+1)<position()+3 && bytesPerMs<680 && remaining>0 &&
+                remaining/bytesPerMs<Math.min(600,sampleTime-began+20)) queueNext(s);
             // Two seconds is the entire opening. When the song and movie
             // share a slow cold connection, the first shot can finish after
             // its deadline. Start buffering the next independent group now
@@ -1017,10 +1178,13 @@ html.nature-open {overflow:hidden}
                 animate() && !playingSeek && position()>.25 && position()<2 &&
                 !frame.classList.contains('filming') && bytesPerMs<510 &&
                 !contains(b.buffered,position()+.1)) {
-              // Two seconds of the compact track at its 2.7 Mbps target.
-              const openingBytes=2700000*2/8;
+              // The opener has a separate bit budget. Allow for a new
+              // request only when changing tracks. A compact transfer
+              // already in flight needs only its remaining bytes.
+              const openingBytes=353748;
+              const restartMS=s.size==='wide'?sampleTime-began:0;
               const need=s.size==='wide'?openingBytes:(expected||openingBytes)-total;
-              if (need>0 && position()+need/bytesPerMs/1000>1.68) {
+              if (need>0 && position()+(restartMS+need/bytesPerMs)/1000>1.68) {
                 s.joinAt=1;
                 if (s.size==='wide' && selectSize(s,'small')) return;
                 interrupt(s);
@@ -1030,7 +1194,7 @@ html.nature-open {overflow:hidden}
             }
             if (s.size==='wide' && !nearEnd && elapsed>(initial?330:800) && bytesPerMs<(initial?850:705) &&
                 (initial || late) && !contains(b.buffered,start(i)+.1)) {
-              const firstPaintMS=sampleTime-began + 235000/bytesPerMs;
+              const firstPaintMS=sampleTime-began + 163840/bytesPerMs;
               if (initial && animate() && position()>.36 && position()+firstPaintMS/1000>1.31)
                 s.joinAt=1;
               if (selectSize(s,'small')) return;
@@ -1055,7 +1219,10 @@ html.nature-open {overflow:hidden}
             }
           }
           const needsFrames=!contains(b.buffered,Math.min(position()+.75,duration-1/fps));
-          if (n && (done || n>=(needsFrames?65536:196608))) {
+          // Avoid holding back a full quarter second of a slow 1080p
+          // connection when the decoder is already waiting for samples.
+          const target=needsFrames ? (s.size==='small'?32768:65536) : 196608;
+          if (n && (done || n>=target)) {
             s.partial.add(i);
             await write(block.subarray(0,n));
             if (!current()) return;
@@ -1063,7 +1230,7 @@ html.nature-open {overflow:hidden}
             s.initialised=true;
             // The first HD key alone can exceed 300 KiB. Do not force
             // the next request to compete with it before it can display.
-            if (i===0 && (done || contains(b.buffered,position()+.32))) queueNext(s);
+            if (i===0 && (done || contains(b.buffered,position()+.56))) queueNext(s);
           }
           if (done) break;
         }
@@ -1117,7 +1284,7 @@ html.nature-open {overflow:hidden}
       }
     }
     function fill(s) {
-      if (s !== track || !s.buffer || s.buffer.updating || s.pending || s.timer || offline || !show()) return;
+      if (s !== track || !s.buffer || s.buffer.updating || s.pending || s.timer || offline || denied || !show()) return;
       const t=position(), b=s.buffer, current=part(t);
       if (current>=s.joinAt || !animate()) s.joinAt=0;
       let i=s.joinAt || current;
@@ -1146,7 +1313,22 @@ html.nature-open {overflow:hidden}
       s.loading=i;
       appendPart(s,i,controller);
     }
+    // On a cold tablet the player, artwork and song share the same link.
+    // Estimate the opening budget from this page's largest recent transfer.
+    // Skip cache hits and old observations, and let completed film segments
+    // drive all later decisions. Both initial choices have 1080 rows.
+    function constrainedStart() {
+      const now=performance.now();
+      let sample;
+      for (const row of performance.getEntriesByType?.('resource') || []) {
+        if (!row.transferSize || row.encodedBodySize<16384 || now-row.responseEnd>10000 ||
+            !/\/music-video\/(?:assets\/coast-[^/]+\.webp|player\.js)(?:\?|$)/.test(row.name)) continue;
+        if (!sample || row.encodedBodySize>sample.encodedBodySize) sample=row;
+      }
+      return sample && sample.encodedBodySize<1100*(sample.responseEnd-sample.responseStart);
+    }
     function openStream(native=false) {
+      if (!film && !small && supported(codec.small) && constrainedStart()) small=true;
       if (!film) {
         film=document.createElement('video');
         film.className='coast-film';
@@ -1216,8 +1398,10 @@ html.nature-open {overflow:hidden}
       try {
         Promise.resolve(film.play()).catch(e=>{
           if (s!==track || e.name==='AbortError') return;
-          if (e.name==='NotAllowedError') denied=true;
-          else fallback(s);
+          if (e.name==='NotAllowedError') {
+            denied=true;
+            suspend(true);
+          } else fallback(s);
         }).finally(()=>{if (running===s) running=null;});
       } catch {running=null; fallback(s);}
     }
@@ -1228,7 +1412,7 @@ html.nature-open {overflow:hidden}
       sleep(reset);
     }
     function update() {
-      if (!audio || !engaged) return;
+      if (!audio || !engaged || denied) return;
       if (audio.ended || (!audio.currentTime && audio.paused) || !allowed()) { suspend(true);return; }
       if (!show()) {suspend();return;}
       if (audio.seeking) {
@@ -1330,20 +1514,45 @@ html.nature-open {overflow:hidden}
       const frames=q.totalVideoFrames-previous.frames;
       const dropped=q.droppedVideoFrames-previous.dropped;
       // Repeated loss of even two frames per second is visible in the
-      // walk and surf. Respond in two windows to that much pressure, or
+      // breaking surf. Respond in two windows to that much pressure, or
       // in four to a lighter persistent load. A clean window clears it.
       const loss=frames>=24 ? dropped/frames : 0;
       if (loss<.035) s.dropWindows=0;
       else s.dropWindows+=loss>=.06?2:1;
-      if (s.dropWindows>=4) weakDecoder=true;
+      if (s.dropWindows<4) return;
+      weakDecoder=true;
+      // A fast link can queue another 21 seconds of frames the device
+      // cannot draw smoothly. After sustained loss keep at least three
+      // seconds up to a closed keyframe and replace only the distant tail.
+      // Preserve every buffered frame on slow or Data Saver connections.
+      if (loss<.06 || limited || s.slow || !s.buffer || s.buffer.updating) return;
+      const t=position();
+      let next=part(t)+1;
+      if (start(next)-t<3) next++;
+      const cut=start(next);
+      if (next>end || !contains(s.buffer.buffered,cut+.1) ||
+          !contains(s.buffer.buffered,t+2.8) || (s.pending && s.loading<next)) return;
+      stopRequests(s);
+      // updateend calls fill(), which uses the lower-load stream on the
+      // existing MediaSource. If trimming fails, switch on the next fill.
+      try { s.buffer.remove(cut,duration); } catch {}
     }
     // Only the audio clock can correct real drift. A decoder's own seeked
     // event must never issue another seek. Normal frame jitter is ignored.
     function beat() {
       update();
-      if (!engaged || !track || !show() || !animate() || denied || offline) return;
+      if (!engaged || !track || !show() || !animate() || denied) return;
       const now=performance.now(), drift=position()-film.currentTime;
       const s=track;
+      // Keep the last good picture through short network hiccups. If the
+      // current lyric is still unavailable after three seconds, release
+      // the visual layer to the timed fallback without disturbing the
+      // song or the transfer. update() restores the film when ready.
+      if (align || s.starved || (!contains(film.buffered,position()) && Math.abs(drift)>.4)) {
+        s.frozenAt??=now;
+        if (now-s.frozenAt>3000 && position()<duration-.25) frame.classList.remove('filming');
+      } else s.frozenAt=null;
+      if (offline) return;
       // A decoder can remain in "seeking" or "waiting" indefinitely
       // despite having the requested footage. Bound recovery and keep
       // the audio clock running throughout it.
@@ -1406,6 +1615,7 @@ html.nature-open {overflow:hidden}
         if (audio.paused || audio.ended) return;
         if (stopped) {dispose();stopped=false;}
         reconnectAt=0;
+        if (denied) align=true;
         denied=false;
         begin();
       });
@@ -1414,6 +1624,8 @@ html.nature-open {overflow:hidden}
       const unlock=()=>{
         if (!denied || !track || !show() || !animate()) return;
         denied=false;
+        align=true;
+        update();
         run();
       };
       media.parentElement.addEventListener?.('pointerdown',unlock,{passive:true});
@@ -1480,6 +1692,98 @@ html.nature-open {overflow:hidden}
   // Caption timing follows the song through stalls, scrubs and quality
   // switches. Only schedule the next boundary, never a separate frame loop.
   const lines = [[13.12,"I watched the shoreline breathe"],[16.85,"Like it knew my name"],[19.9,"Salt on the wooden rail"],[24,"Rain in the cane"],[27.06,"The gulls cut silver arcs"],[31.08,"Over sleeping stone"],[34.28,"And every root below"],[37.54,"Was learning how to grow"],[40.83,""],[42.88,"Then the water rose"],[45.61,"The reflections meet its eyes"],[49.1,"Pulled the core from my bones"],[50.96,"Laid the light at my feet for me to walk"],[56.33,"True Nature unfolding"],[59.86,"True Nature unfolding"],[63.56,"The seas growing tall"],[66.21,"In wisdom like trees"],[69.86,"oh, true nature"],[72.7,""],[77.1,"oh, true nature"],[79.9,""],[84.6,"True Nature unfolding"],[88.17,"True Nature unfolding"],[91.91,"I bend to the tide"],[94.35,"And it bends me free"],[97.6,""],[105.84,"A river wore the moon"],[109.27,"Like a ring of glass"],[112.64,"I saw the old pine stand"],[115.96,"Watching shadows pass"],[119.32,"The hill kept its silence"],[123.4,"But the moss still sang"],[127.03,"Every wound I hid"],[130.03,"Found a gentler hand"],[134.71,"Then the water rose"],[136.75,"And the sky came near"],[138.56,"Every broken part of me"],[140.63,"Started crystal-clear"],[144.7,""],[148.2,"True Nature unfolding"],[151.75,"True Nature unfolding"],[155.58,"The seas growing tall"],[158.1,"In wisdom like trees"],[162.12,"oh, true nature"],[164.7,""],[169.35,"oh, true nature"],[171.8,""],[176.38,"True Nature unfolding"],[179.85,"True Nature unfolding"],[183.62,"I bend to the tide"],[186.05,"And it bends me free"],[189.45,""],[191.92,"I used to call it loss"],[195.62,"When the flood came in"],[198.76,"Now I see the wide, wild way"],[201.72,"A beginning lives within"],[205.62,"One hand to the driftwood"],[209.18,"One hand to the flame"],[212.43,"The whole world humming low"],[216.56,"Saying I'm the same"],[218.88,"True Nature unfolding"],[222.39,"True Nature unfolding"],[226.24,"The seas growing tall"],[228.98,"In wisdom like trees"],[232.86,"oh, true nature"],[235.4,""],[240.04,"oh, true nature"],[242.6,""],[247.28,"True Nature unfolding"],[250.85,"True Nature unfolding"],[254.78,"I bend to the tide"],[257.21,"And it bends me free"],[261.55,"True Nature unfolding"],[265.09,"True Nature unfolding"],[268.99,"The seas growing tall"],[271.77,"In wisdom like trees"]];
+  // A browser can play MP3 while refusing both HLS and MediaSource. In
+  // that case retain the storytelling with a print on each sung line.
+  // Never download prints on a healthy stream or clock them with a timer
+  // independent of the recording. The film takes over as soon as it can.
+  const interludes = [0,4.2,8.7,73.6,80.6,98.4,102.5,143.1,145.4,165.9,172.5,236.5,243.9,267];
+  function mountSequence(song) {
+    const frame=host.querySelector('.coast-frame');
+    const dir=frame?.dataset?.frames;
+    if (!dir || typeof Image!=='function') return;
+    const home=document.getElementById('view-journey');
+    const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const choice=host.querySelector('.nature-motion-choice input');
+    const cues=interludes.concat(lines.filter(line=>line[1]).map(line=>line[0])).sort((a,b)=>a-b);
+    let current=null, pending=null, wake=0, active=false, previous=-1;
+    function reset() {
+      if (wake) clearTimeout(wake);
+      wake=0; active=false; previous=-1;
+      if(pending) {
+        pending.onload=pending.onerror=null;
+        pending.removeAttribute('src');
+        pending=null;
+      }
+      current?.remove();
+      current=null;
+    }
+    function hidden() {
+      return frame.classList.contains('filming') || document.hidden || home?.hidden ||
+        song.ended || (motion?.matches && !choice?.checked);
+    }
+    function cue() {
+      let at=0;
+      for(const t of cues) {
+        if(t>song.currentTime) break;
+        at=t;
+      }
+      return at;
+    }
+    function draw() {
+      if(!active || song.seeking || pending || hidden())return;
+      const t=cue();
+      if(previous===t) return;
+      previous=t;
+      const image=pending=new Image();
+      image.className='coast-cue';
+      image.alt='';
+      image.decoding='async';
+      image.fetchPriority='low';
+      image.onload=()=>{
+        if(pending!==image)return;
+        pending=null;
+        if(hidden())return reset();
+        if(cue()!==t)return draw();
+        // Swap only after the new image can paint. One full-resolution
+        // scene is retained, even on devices where video memory is scarce.
+        current?.remove();
+        current=image;
+        frame.append(image);
+      };
+      image.onerror=()=>{if(pending===image)pending=null;};
+      image.src=dir+Math.round(t*100)+'.webp';
+    }
+    function sync() {
+      if(hidden() || (song.paused && !song.currentTime)) return reset();
+      if(active) return draw();
+      if(song.paused || song.seeking) {
+        if(wake)clearTimeout(wake);
+        wake=0;
+        return;
+      }
+      if(!wake)wake=setTimeout(()=>{
+        wake=0;
+        if(!hidden() && !song.paused){
+          active=true;
+          draw();
+        }
+      },4500);
+    }
+    if(typeof MutationObserver==='function') {
+      const observer=new MutationObserver(sync);
+      observer.observe(frame,{attributes:true,attributeFilter:['class']});
+      if(home)observer.observe(home,{attributes:true,attributeFilter:['hidden']});
+    }
+    for(const event of ['playing','pause','ended','emptied','seeked'])song.addEventListener(event,sync);
+    song.addEventListener('timeupdate',()=>{if(active)draw();});
+    document.addEventListener('visibilitychange',sync);
+    choice?.addEventListener('change',sync);
+    motion?.addEventListener?.('change',sync);
+    window.addEventListener('online',()=>{previous=-1;sync();});
+    window.addEventListener('pagehide',reset);
+    sync();
+  }
+
   function mountViewing() {
     const stack=host.querySelector('.coast-stack');
     const stage=host.querySelector('.coast-hero');
@@ -1494,6 +1798,7 @@ html.nature-open {overflow:hidden}
       const song=host.querySelector('audio');
       if (!song || bound) return;
       bound=true;
+      mountSequence(song);
       const cc=host.querySelector('.nature-cc');
       const resize=host.querySelector('.nature-size');
       let enabled=false, alarm, previous='', expanded=false, native=false;
@@ -1617,27 +1922,3 @@ html.nature-open {overflow:hidden}
   for (const type of ['load','error','loadeddata','pause']) host.addEventListener(type, notify, true);
   notify();
 })();
-
-/* Traveller adapted from Microsoft Rocketbox.
-MIT License
-
-Copyright (c) 2020 Microsoft
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-*/

@@ -60,9 +60,46 @@ void project(cairo_surface_t*target,const Grade&k,lens::Mark camera) {
   }
   cairo_surface_mark_dirty(target);
 }
+// Give the summit the same clear sky above it on the still and the motion
+// plate. Only the western ridge changes. The portal, surf, distant horizon
+// and both vertical edges stay registered, with no time-dependent scaling.
+void summit(cairo_surface_t *out){
+  constexpr int w=lens::width,h=lens::height;
+  constexpr int region=w*444/1440,rows=h*185/536;
+  cairo_surface_flush(out);
+  auto *data=(unsigned*)cairo_image_surface_get_data(out);
+  int pitch=cairo_image_surface_get_stride(out)/4;
+  // Work from bottom to top. Interpolate hatching along the short vertical
+  // span and continue the sky above the ridge with the light from its side.
+  static const auto shift=[]{
+    std::array<float,region> q;
+    for(int i=0;i<region;i++){
+      float x=(i+.5f)*1440.f/w;
+      q[i]=h*16.f/536*E(0,131,x)*E(444,211,x);
+    }
+    return q;
+  }();
+  for(int j=rows-1;j>=0;j--){
+    float m=E(rows,48,j);
+    auto *row=data+j*pitch;
+    for(int i=0;i<region;++i){
+      float u=j-m*shift[i];
+      if(u<0){
+        int dx=int(-u*1.16f),r=int(-u*.37f);
+        row[i]=data[r*pitch+i+dx];
+      }else{
+        int y=int(u);
+        auto a=data[y*pitch+i],b=data[(y+1)*pitch+i];
+        auto f=[&](int bit){return ler((a>>bit)&255,(b>>bit)&255,u-y);};
+        row[i]=rgb(f(16),f(8),f(0));
+      }
+    }
+  }
+  cairo_surface_mark_dirty(out);
+}
 // The reference also contains a painted waveform and links. Continue the
 // water through that narrow patch instead of ever showing replica controls.
-int poster(const char *file) {
+cairo_surface_t* proof() {
   auto &source=print();
   constexpr int w=lens::width,h=lens::height;
   auto *sheet=cairo_image_surface_create(CAIRO_FORMAT_RGB24,w,h);
@@ -77,11 +114,34 @@ int poster(const char *file) {
     float x=1440*(i+.5f)/w,y=536*(j+.5f)/h;
     unsigned v=pix[j*w+i];
     float d=.46f*source.sample(x*source.w/1440.f-.5f,y*source.h/684.f-.5f);
-    float m=std::max(E(508,544,x)*E(942,893,x)*E(360,398,y),E(480,501,y));
-    float l=232+.14f*(base.at(x+9*sn(y*.021f),379-12*sn(.019f*x)-.06f*(y-379))-204)+R(j*w+i)*2;
+    // Replace the old painted controls with the same water continuing
+    // across the bay. The engraved foam fades along its irregular contours,
+    // including where the two rocky shores meet the page.
+    float shoal=7*sn(.019f*x)+3*sn(.042f*x)+1.4f*sn(.095f*x);
+    float wipe=E(447,531,y+shoal);
+    float centre=E(445,536,x)*E(984,892,x)*E(364,399,y);
+    float m=std::max(centre,wipe);
+    float water=base.at(x+11*sn(y*.041f+.006f*x),378-.32f*(y-378)+1.25f*sn(.05f*x));
+    float paper=231.5f+R(j*w+i)*2.1f+sn(x*.034f)*sn(y*.05f);
+    float l=paper+E(477,371,y)*centre*.48f*(water-211);
     pix[j*w+i]=rgb(ler(((v>>16)&255)+d,l+12,m),ler(((v>>8)&255)+d,l,m),ler((v&255)+d,l-19,m));
   }
   cairo_surface_mark_dirty(sheet);
+  summit(sheet);
+  return sheet;
+}
+// Start on the very same plate as the cover. As a result a first decoded
+// frame can replace the still without the foreground rocks popping in.
+void open(cairo_surface_t *out,double t){
+  if(t>=1.68)return;
+  static auto *sheet=proof();
+  auto *cr=cairo_create(out);
+  cairo_set_source_surface(cr,sheet,0,0);
+  cairo_paint_with_alpha(cr,1-E(-.01,1.68,t));
+  cairo_destroy(cr);cairo_surface_flush(out);
+}
+int poster(const char *file) {
+  auto *sheet=proof();
   int error=cairo_surface_write_to_png(sheet,file);cairo_surface_destroy(sheet);
   return error;
 }

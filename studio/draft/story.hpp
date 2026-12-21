@@ -1,7 +1,5 @@
 #pragma once
 #include "world.hpp"
-#include "man.hpp"
-#include "echo.hpp"
 #include "flight.h"
 #include "plants.hpp"
 #include "fauna.h"
@@ -216,10 +214,6 @@ void basebank(cairo_t*c,const Grade&k){
     shelf(c,rock,1101,406-h,416,h,reveal,k.t);
     haze(c,1213,406,259,19,pearl,.63*reveal);
  }
- Pt foot=man::foot(k.t);
- double off=-10+16*sn(k.t*.3);
- oval(c,foot.x+off,424,69,5,0x472b0e,.28);
- haze(c,foot.x+off*2,425,102,15,0x553516,.47);
 }
 void rail(cairo_t*c,const Grade&k){
  double t=k.t,a=B(t,9.6,13.1,30.2,34.15);
@@ -254,7 +248,7 @@ void rail(cairo_t*c,const Grade&k){
  }
  spark(c,428,291,10,gl*(.8+.2*sin(t*4.5)));
  haze(c,429,294,39,27,pearl,.7*gl);
- // Contact knocks loose a little spray of salt, then rain washes the timber.
+ // A gust knocks loose a little spray of salt, then rain washes the timber.
  for(int i=0;i<34;i++){
    double u=t-20.11-.44*rn(i+381);
    if(u<0||u>1.19) continue;
@@ -307,7 +301,7 @@ void tides(cairo_t*c,const Grade&k){
 }
 void seal(cairo_t*c,const Grade&k){
  double t=k.t;
- double spiral=B(t,-1.1,4.1,9.3,15.3),ocean=B(t,13,18,34,41),cell=B(t,33,39,45,51);
+ double spiral=B(t,-.18,4.1,9.3,15.3),ocean=B(t,19.41,24.02,34,41),cell=B(t,33,39,45,51);
  double ice=B(t,135.7,138.55,142.95,143.58),reveal=E(214.6,221,t);
  double bloom=B(t,54.9,57.29,77.10,85.6)+B(t,169.2,174.5,178.3,184.9);
  double dance=B(t,86,91,97,102)+B(t,178,183,189,194);
@@ -400,132 +394,19 @@ void seal(cairo_t*c,const Grade&k){
 }
 }
 namespace tide {
-// Driftwood washed over the ledge and lifted into the waiting left hand.
-// A set of uneven, split spines with continuous longitudinal fibres makes
-// the silhouette and grain follow the same changes of direction.
-void driftwood(cairo_t*c,double t){
- double a=B(t,199.08,203.68,212.72,216.5);if(a<.001)return;
- double wash=1-E(199.25,204.43,t),lift=E(202.1,205.84,t),settle=E(212.37,215.62,t);
- double rock=wash*(.11*sin(t*3.2)+.041*cos(5.44*t));
- double x=351+208*wash-13*settle,y=417+4*settle+wash*(13*sin(t*1.87)-6);
- double rotation=(1.-lift)*.635+rock+settle*.717;
- haze(c,x+8,y+2,80,8,0x38261b,.74*a);
- haze(c,x+62,y+2,113,14,0x594028,.46*a);
- cairo_save(c);cairo_translate(c,x,y);cairo_rotate(c,rotation);
- cairo_push_group(c);
- struct Joint{double x,y,r;};
- auto branch=[&](int s,initializer_list<Joint> guide){
-   auto*line=guide.begin();int n=int(guide.size())-1;
-   constexpr int samples=55;
-   Joint curve[samples+1];
-   Pt normal[samples+1];
-   for(int i=0;i<=samples;i++){
-     double u=i*double(n)/samples;int k=min(n-1,int(u));u-=k;
-     Joint v=line[max(0,k-1)],w=line[k],z=line[k+1],o=line[min(k+2,n)];
-     auto cubic=[&](double a,double b,double c,double d){return b+.5*u*(c-a+u*(2*a-5*b+4*c-d+u*(3*(b-c)-a+d)));};
-     double r=max(.25,cubic(v.r,w.r,z.r,o.r));
-     curve[i]={cubic(v.x,w.x,z.x,o.x),cubic(v.y,w.y,z.y,o.y),r};
-   }
-   for(int i=0;i<=samples;i++){
-     auto v=curve[max(0,i-1)],w=curve[min(samples,i+1)];
-     double m=max(.00001,hypot(w.x-v.x,w.y-v.y));normal[i]={(w.y-v.y)/m,(v.x-w.x)/m};
-   }
-   auto at=[&](int i,double z,int f=0){
-     auto v=curve[i];Pt q=normal[i];
-     double d=z*v.r+min(1.,v.r*.27)*(.75*sn(i*.46+s)+sn(i*.28+3*z)*.63+.42*R(14*s+i*3+f));
-     return Pt{v.x+q.x*d,v.y+q.y*d};
-   };
-   for(int i=0;i<=samples;i++){auto p=at(i,1);cairo_line_to(c,p.x,p.y);}
-   for(int i=samples;i>=0;--i){auto p=at(i,-1);cairo_line_to(c,p.x,p.y);}
-   cairo_close_path(c);ink(c,0x826046);cairo_fill_preserve(c);cairo_set_line_width(c,.83);ink(c,0x392718);cairo_stroke(c);
-   // Bleached upper fibres, iron-dark radial checks and pitted endgrain.
-   for(int j=0;j<53;j++){
-     int f=s*211+j*13;double z=R(f),l=rn(f+1);
-     int i0=j<18?0:rn(f+2)*46,i1=j<18?samples:min(samples,i0+3+int(rn(f+3)*24));
-     for(int i=i0;i<=i1;i++){
-       auto p=at(i,z*(1+.064*sn(i*.66+f))+.127*sn(i*.26+f),j);
-       if(i==i0)cairo_move_to(c,p.x,p.y);else cairo_line_to(c,p.x,p.y);
-     }
-     int col=(j%5==0?0x321e14:(z>.15?(j%3?0xe1c297:0xffecc2):(j%3?0x563a26:0xac825e)));
-     ink(c,col,.36+.51*l);cairo_set_line_width(c, (.29+rn(f+4)*(j<18?1.86:.69))*min(1.,curve[i0].r*.32));cairo_stroke(c);
-   }
-   for(int i=0;i<38;i++){
-     int f=75*i+s*53,k=1+int(52*rn(f));auto p=at(k,R(f+2)*.91);
-     double h=rn(f+1)+.52;seg(c,p.x,p.y,p.x+h,p.y-.15-rn(f+5),.34+rn(f+3)*.6,i%3?0x362116:0xfbedc7,.6);
-   }
- };
- branch(1,{{14,-5,7},{-3,-8,6},{-15,-14,4},{-31,-14,2},{-45,-23,.45}});
- branch(2,{{19,-3,4},{-3,3,3},{-8,-3,2},{-23,1,.8}});
- branch(3,{{29,-15,5},{12,-19,4.5},{1,-33,3},{-16,-37,1.2},{-28,-48,.4}});
- branch(4,{{32,-12,4},{29,-28,3},{11,-42,2},{11,-52,.5}});
- branch(5,{{69,-53,6},{58,-61,5.6},{47,-57,4.1},{35,-62,3.8},{27,-60,.6}});
- branch(6,{{99,-97,6},{85,-102,4.5},{74,-117,2.4},{66,-118,.85}});
- branch(7,{{85,-104,3.1},{82,-113,2.4},{82,-126,1.6},{76,-136,.3}});
- branch(8,{{-9,-4,5},{15,-6,12.5},{31,-17,10},{51,-29,11},{57,-40,13},{74,-60,9},{78,-74,8},{101,-98,10},{112,-115,6},{127,-130,6.3},{135,-141,4},{145,-148,.93}});
- branch(9,{{45,-24,7},{54,-29,6},{65,-49,4.3},{81,-54,3},{94,-64,2},{104,-67,.2}});
- branch(10,{{77,-61,6},{87,-75,4},{88,-81,3.5},{99,-89,3},{102,-101,.4}});
- branch(11,{{100,-96,4.2},{109,-98,4},{120,-108,2},{131,-107,.3}});
- branch(12,{{125,-129,3},{129,-141,2.2},{128,-149,1.2},{132,-155,.27}});
- branch(13,{{20,-8,6.2},{28,0,3.1},{43,1,2.2},{51,-3,1.1},{65,2,.23}});
- for(auto knot:{Pt{101,-97},Pt{59,-39},Pt{13,-8}}){
-  cairo_save(c);cairo_translate(c,knot.x,knot.y);cairo_rotate(c,-1.16);
-  for(int j=0;j<6;j++)oval(c,.42*sn(j),.35*sn(j*1.85),8-j*1.1,4.85-j*.79,j==5?0x2c1b0e:j%2?0xcab08d:0x523326,.82);
-  cairo_restore(c);
- }
- cairo_pop_group_to_source(c);cairo_paint_with_alpha(c,a);cairo_restore(c);
- // Contact shadow where the hand lies across the splintered end.
- haze(c,482,289,15,6,0x382215,.63*B(t,204.7,205.96,212,212.93));
-}
-void dancing(cairo_t*c,double t){
- double a=B(t,209.15,211.04,212.51,215.39);if(a<.001)return;
- Pt f=man::tip(t);double x=f.x-10,y=f.y-.1;
- double flutter=.79+.1*sn(7.9*t)+.06*sn(15.28*t)+.045*sn(22*t);
- double light=a*flutter;
- haze(c,x-12,y-13,128,133,0xffab35,.72*light);haze(c,x-2,y-4,37,15,0xffc44e,light);
- // Buoyant ribbons share a moving core and lean into the same wind.
- double gust=13*sn(t*2.09)+5*sn(4.69*t+2);
- cairo_save(c);cairo_translate(c,x,y);
- for(int i=0;i<13;i++){
-   double v=rn(41*i+6),z=i/12.,off=R(i*79+25)*10;
-   double h=a*(68.-40*z)*(flutter+.16*sn(10*t+5*i)+.117*sn(14*t+i*.79));
-   double w=(9.3-5.5*z)*(.63+.43*v)*sqrt(a);
-   auto profile=[&](double u,double side){
-     double curl=sn(11.1*u-8.66*t+v*2.2)+.57*sn(19.4*u-14.6*t+v);
-     double drift=gust*pow(u,1.6)+curl*u*(6.+.21*off);
-     double width=w*(.31+.85*sin(M_PI*pow(u,.69)))*(1-.87*u*u)*(.83+.19*sn(23*u-11*t+i));
-     return Pt{off*(1.-z*.62)*(1-.66*u)+drift+width*side,-h*u-1+.38*curl};
-   };
-   for(int j=0;j<=24;j++){auto p=profile(j/24.,-1);cairo_line_to(c,p.x,p.y);}
-   for(int j=24;j>=0;j--){auto p=profile(j/24.,1);cairo_line_to(c,p.x,p.y);}
-   auto*grad=cairo_pattern_create_linear(0,-h,0,1);
-   cairo_pattern_add_color_stop_rgba(grad,0,.93,.24,.015,.08*light);
-   cairo_pattern_add_color_stop_rgba(grad,.25,1,.38+.51*z,.04+.64*z,a*(.34+.39*z));
-   cairo_pattern_add_color_stop_rgba(grad,.64,1,.62+.37*z,.12+.74*z,a*(.72+.2*z));
-   cairo_pattern_add_color_stop_rgba(grad,1,1,.91,.67,a*.84);
-   cairo_set_source(c,grad);cairo_fill(c);cairo_pattern_destroy(grad);
- }
- haze(c,0,-5,13,21,shine,.92*light);
- for(int i=0;i<77;i++){
-  double r=rn(67*i+5),u=rem(t*(.59+.56*r)+rn(i*8));
-  double drift=gust*u*u+sn(t*4.64+i-4*u)*u*9+R(i*7)*u*26;
-  double cy=-10.-u*(54+58*r);
-  seg(c,drift,cy,drift-.28*sn(i+t),cy+1+r*2,.45+.76*r,i%4?0xffdb73:0xff9518,a*sin(u*M_PI));
- }
- cairo_restore(c);
-}
 // Three tides share an oblique water plane. Shoaling shortens the waves
 // over the ledge, with progressively wider swash towards the last chorus.
 struct Swash{
  int event;
  double e,a,contact,release,x,y,swell,front;
- Swash(double t,Pt f){
+ Swash(double t){
    event=t<143?0:t<213?1:2;
    e=t-(event==0?92.8:event==1?184.44:255.88);
    a=B(e,-2.45,-.59,1.2,4.3);
    contact=B(e,-1.15,-.33,.42,1.33);
    release=E(.34,2.56,e);
-   x=ler(event==0?502:event==1?589:679,f.x,contact);
-   y=ler(385.-event*2.,f.y-2.,contact);
+   x=502.+87*event-37*contact;
+   y=385.-event*2.-9*contact;
    swell=B(e,-2.65,-.22,.45,3.85);
    front=x+275-(522+9*event)*swell;
  }
@@ -540,82 +421,9 @@ struct Swash{
    return 546.-(546.-wash)*local+53*E(front+46,front-71,u);
  }
 };
-void handWater(cairo_t*c,double t,Pt f){
- Swash w(t,f);if(w.a<.002)return;
- double e=w.e;
- const auto& g=ocean::grain();
- // Lace of entrained foam rides the irregular leading edge. Wind-blown
- // bubbles spread outward before the backwash sweeps them down the shelf.
- for(int i=0;i<1340;i++){
-    double u=rn(i*53+4),q=rn(i*53+6);
-    double x=w.x-215+u*461+12*sn(e*2.15+u*16);
-    if(x<0||x>899)continue;
-    double yy=w.edge(x);
-    double intensity=w.a*E(0,.16,u)*E(1,.69,u)*E(w.front-50,w.front+41,x);
-    double grain=g.value(.056*x+e,.21*yy+1.8*e);
-    double depth=q*q*(12+10*grain+17*w.release);
-    double y=yy+depth+1.65*sn(x*.21+e*3.2)+R(i*94)*1.42;
-    double r=.44+1.71*rn(i*3+61);
-    double a=intensity*(.46+.39*sn(x*.18+t*2.27+i))*(1.-.29*q);
-    double width=r*(2.45+grain);
-    seg(c,x,y+1,x+width,y+1+.27*grain,.61*r,0x594429,.68*a);
-    seg(c,x,y,x+width,y+.27*grain,r,shine,a);
- }
- // Ring waves are launched at touch and escape the moving hand.
- for(int i=0;i<5;i++){
-   double dt=e+.56-i*.237;if(dt<=0)continue;
-   double r=4.+dt*(39+6*w.event);
-   double a=w.a*E(0,.21,dt)*E(2.34,.81,dt);
-   double x=w.x-3*dt,y=w.edge(w.x)+3+dt*6;
-   for(int j=0;j<4;j++){
-     double q=j*1.54+rn(i*7+j)*.95+dt*.55;
-     orbit(c,x,y+1.46,r,r*.177,.95,0x7b6045,a*.53,q,.78);
-     orbit(c,x,y,r,r*.177,.96,shine,a*.92,q,.78);
-   }
- }
- // The hand pushes a little lip of water out in front of the fingers.
- double crush=w.contact;
- if(crush>.001){
-   double cx=f.x,cy=f.y;
-   double dx=10+4*w.event;
-   for(int j=0;j<26;j++){
-     double v=j/25.;
-     double r=sn(t*6.66+v*1.26)+R(24*j)*.87;
-     double h=(8+8*r+7*v+2*w.event)*crush;
-     cairo_move_to(c,cx-11+v*10,cy+1+v*4);
-     cairo_curve_to(c,cx-3,cy-7,cx+12+5*r,cy-h,cx+dx*(1.2+v*.6),cy-h*.9);
-     cairo_curve_to(c,cx+dx*2,cy-h*(.69+v)+3*sn(t*7.5+v*17),cx+31+27*v,cy+3+5*sn(t*3+j),cx+40+v*36+11*r,cy+7+12*v+3*sn(t*3.5+j));
-     ink(c,j%5?pearl:0x826444,crush*(j%5?.41:.18));
-     cairo_set_line_width(c,.55+.68*rn(j*23));cairo_stroke(c);
-   }
- }
- // Each droplet has its own emission time and ballistic arc. Emission
- // stops at release so the spray actually descends away from the wrist.
- for(int i=0;i<176;i++){
-    double t0=-.54+rn(i*39+6)*1.37,age=e-t0;
-    if(age<=0||age>.88)continue;
-    double vx=R(i*13+2)*88+39;
-    double vy=(41+rn(i*13+3)*138)*(1.+w.event*.097);
-    double x=w.x+R(i*39+8)*10+vx*age,y=377-2*w.event+230*age*age-vy*age;
-    double intensity=w.a*E(0,.043,age)*E(.85,.61,age)*E(424,389,y);
-    double length=1./85.,d=.45+rn(i*29)*1.33;
-    seg(c,x,y+.45,x-vx*length,y+.45-(460*age-vy)*length,d+.36,0x745536,intensity*.65);
-    seg(c,x-.22,y,x-vx*length-.22,y-(460*age-vy)*length,d,shine,intensity);
- }
- // Released drops inherit a fraction of the hand velocity at separation.
- for(int i=0;i<21;i++){
-    double dt=e-.36-i*.063;if(dt<0||dt>.68)continue;
-    Pt release=man::tip(t-dt),earlier=man::tip(t-dt-.025);
-    double y=release.y+2+315*dt*dt+(release.y-earlier.y)*25.*dt;
-    double x=release.x+R(i*17+2)*(6+13*dt)+(release.x-earlier.x)*24.*dt;
-    double a=w.a*E(.68,.32,dt)*E(434,398,y);
-    seg(c,x,y,x-.36,y-1.-5*dt,1.2,0x7b5c3a,a*.43);
-    seg(c,x-.42,y-.52,x-.39,y-1.4-5*dt,.82,shine,a);
- }
-}
 void pre(cairo_t*c,const Grade&k){
  double t=k.t;
- driftwood(c,t);
+
 
  double wt=B(t,41.2,43.1,48.5,52.3)+B(t,133,134.95,137.21,138.9)+B(t,191.7,195.66,198.3,204.1);
  if(wt>.001){
@@ -629,7 +437,7 @@ void pre(cairo_t*c,const Grade&k){
  if(glow>.001){
    for(int j=0;j<140;j++){
      double u=rn(j*9),x=344+273*u,y=427-9*u+R(j*9+1)*(5+u*7);
-     double a=glow*E(0,1.1,t-50.56-u*2.84);
+     double a=glow*.48*E(0,1.1,t-50.56-u*2.84);
      if(j%4==0)haze(c,x,y,43,14,gold,a*.63);
      dab(c,x,y,.85+1.65*rn(j*9+2),shine,a*(.62+.38*sin(j+t*3.2)));
      if(j%7==0)spark(c,x,y,5.5,a*.94);
@@ -645,7 +453,7 @@ void pre(cairo_t*c,const Grade&k){
      double x=base+R(j+55)*(t<80?18:64),y=420+R(j*3+78)*6;
      double h=(t<80?91:49)*stem*(1-.46*rn(j*6+45)),dx=R(j*6+76)*26+5*sin(t*1.74+j);
      if(j==0){
-       // The tendril unfurls to meet the actor's fingertips.
+       // The first shoot of a living bank catches dawn light.
        x=base;y=419;dx=sin(t*.89)*1.71;
        h=t<80?71*E(33.7,36.05,t)+32*E(37.54,39.66,t):42*E(121.27,124.25,t);
        spark(c,x+dx,y-h,t<80?5.:3.5,amp*(.76+.22*sin(t*3.63)));
@@ -668,31 +476,33 @@ void pre(cairo_t*c,const Grade&k){
   double a=E(266.95,267.15,t);
   for(int i=0;i<4;i++){
     double u=el-i*1.38;if(u<=0)continue; double r=(1-exp(-u*.245))*(i%2?311:565);
-    ring(c,695,198,r,1.3,shine,a*exp(-.46*u));
+    ring(c,720,196,r,1.3,shine,a*exp(-.46*u));
     for(int j=0;j<115;j++){
-     double d=j*2.4+u*.11,g=R(j+343)*7,x=695+(r+g)*cos(d),y=198+(r+g)*sin(d);
+     double d=j*2.4+u*.11,g=R(j+343)*7,x=720+(r+g)*cos(d),y=196+(r+g)*sin(d);
      dab(c,x,y,.6+rn(j*16+2)*1.13,j%2?gold:shine,a*exp(-.42*u));
     }
   }
-  haze(c,695,198,107,91,gold,a*(.59+.21*sn(2.4*t)));
-  haze(c,695,198,58,62,shine,a);
+  haze(c,720,196,107,91,gold,a*(.59+.21*sn(2.4*t)));
+  haze(c,720,196,58,62,shine,a);
  }
 }
-// Draw the skinned mesh once. The tidal film samples that same exposure
-// through a shallow, moving plane of water crossing the foreland.
-void figure(cairo_t*c,const Grade& k){
+// The flood reflects whatever is actually standing on the ledge. Read the
+// completed exposure before writing any water, so one wave never samples
+// a previous frame. The same rule works for vegetation, rock and families.
+void flood(cairo_t*c,const Grade& k){
  const double t=k.t;
- Swash shore(t,man::tip(t));
+ Swash shore(t);
  const double mirror=shore.a+B(t,41.65,45.8,48.07,51.11)+.61*B(t,132.15,135.92,137.79,141.4)+.93*B(t,192.36,196.5,198.73,204.24);
  if(mirror<.001)return;
- static auto* model=cairo_image_surface_create(CAIRO_FORMAT_ARGB32,W,H);
  static auto* wet=cairo_image_surface_create(CAIRO_FORMAT_ARGB32,W,200);
- auto*actor=cairo_create(model);cairo_set_operator(actor,CAIRO_OPERATOR_CLEAR);cairo_paint(actor);cairo_set_operator(actor,CAIRO_OPERATOR_OVER);
- man::draw(actor,t);
- cairo_destroy(actor);cairo_surface_flush(model);cairo_surface_flush(wet);
+ auto*frame=cairo_get_target(c);
+ cairo_surface_flush(frame);cairo_surface_flush(wet);
+ const auto *scene=(const uint32_t*)cairo_image_surface_get_data(frame);
+ const int width=cairo_image_surface_get_width(frame),height=cairo_image_surface_get_height(frame);
+ const int pitch=cairo_image_surface_get_stride(frame)/4;
  auto*dst=(uint32_t*)cairo_image_surface_get_data(wet);
  std::fill_n(dst,200*W,0u);
- double severity=E(186,191,t),rise=mirror*(107+39*severity),cx=man::foot(t).x;
+ double severity=E(186,191,t),rise=mirror*(107+39*severity),cx=391.+78*sn(.055*t);
  for(int x=0;x<840;x++){
    double edge=528.-rise+7*sn(.053*x+t*2.32)+3.5*sn(.094*x-t*2.1)+1.52*sn(x*.35+t*1.64);
    edge+=52*E(198,60,x)+16*gs((x-683)/35.f);
@@ -720,29 +530,18 @@ void figure(cairo_t*c,const Grade& k){
        l=ler(l,243+9*rough,foam);
        a*=w*(.82+.18*lobe);
      }
-     dst[(y-348)*W+x]=(int(255*a)*0x1000000u)+(rgb((l+13)*a,l*a,(l-26)*a)&0xffffff);
+     // Shorten and break reflections as the sheet of water shallows.
+     float depth=std::max(0.,y-416.);
+     float sx=(x+depth*.163+(.31+.062*depth)*rough*2.4)*width/W;
+     float sy=(416.-1.64*depth+3*base+1.5*wave)*height/H;
+     unsigned image=scene[clamp(int(sy),0,height-1)*pitch+clamp(int(sx),0,width-1)];
+     float clear=E(411,428,y)*E(527,442,y)*(.56f-.19f*abs(ripple))*(1-leading);
+     float r=ler(l+13,(image>>16)&255,clear),gr=ler(l,(image>>8)&255,clear),b=ler(l-26,image&255,clear);
+     dst[(y-348)*W+x]=(int(255*a)*0x1000000u)+(rgb(r*a,gr*a,b*a)&0xffffff);
    }
  }
  cairo_surface_mark_dirty(wet);
  cairo_save(c);cairo_set_source_surface(c,wet,0,348);cairo_paint(c);cairo_restore(c);
- for(int y=419;y<H;++y){
-   double depth=(y-418)*.0092;
-   double dx=23*depth+(2.+1.36*severity)*(sin(t*3.1+y*.38)+.6*sn(t*4.2+y*.83)+.37*sn(y*2.48-t*5.92));
-   double sy=418-2.55*(y-418)+1.72*sn(y*.5+t*2.78);
-   if(shore.a>0){
-     sy=418-1.73*(y-418)+2*sn(.25*y+t*2.4);
-     dx*=.42;
-   }
-   cairo_save(c);cairo_rectangle(c,0,y,886,1);cairo_clip(c);
-   cairo_set_source_surface(c,model,dx,y-sy);
-   double wetAlpha=1.;
-   if(shore.a>0){
-     double px=cx-22.+dx;
-     wetAlpha=E(shore.front-40,shore.front+70,px)*E(shore.edge(px)-6,shore.edge(px)+13,y)*.67*E(510,441,y);
-   }
-   cairo_paint_with_alpha(c,wetAlpha*mirror*(.74+.17*sn(.47*y+t*3.1))*E(535,513,y));
-   cairo_restore(c);
- }
  if(severity>.4&&shore.a==0)for(int i=0;i<45;i++){
     double x=cx+R(i+683)*102,w=5+rn(535+i)*20,yy=408+rn(441+i)*22+4*sn(t*3+i);
     seg(c,x,yy,x+w,yy+1,.61+rn(i*19+44)*1.15,shine,mirror*(.41+.24*sn(t*2.7+x)));
@@ -770,34 +569,12 @@ void fallout(cairo_t*c,const Grade&k){
 }
 void post(cairo_t*c,const Grade&k){
  fallout(c,k);
- double t=k.t;Pt f=man::tip(t),h=man::heart(t);
- dancing(c,t);
- handWater(c,t,f);
- double a=B(t,47.79,49.08,51.3,53.68);
- if(a>.001){
-   double q=E(49.4,51.58,t);
-   double x=h.x+(390-h.x)*q+sin(q*M_PI)*68,y=h.y+(419-h.y)*(q*q);
-   double strength=a*E(53.54,51,t);
-   haze(c,x,y,66,66,gold,strength);spark(c,x,y,13,strength);
-   for(int i=0;i<72;i++){
-     double p=E(49.48,51.33,t-.93*rn(i)),d=sin(M_PI*p)*R(i+6)*18;
-     double tx=h.x+(390-h.x)*p+sin(p*M_PI)*68+d,ty=h.y+(419-h.y)*(p*p)+d*sin(18*p+t*5);
-     dab(c,tx,ty,.61+1.33*rn(i+4),shine,strength);
-   }
- }
- double warmth=B(t,126.42,128.4,131.97,134.5)+B(t,212.31,215.93,217.47,221.8)+.67*B(t,167,170,172.32,175);
- if(warmth>.001){
-   haze(c,f.x-3,f.y-3,49,51,gold,.93*warmth);spark(c,f.x-2,f.y-2,7,warmth*.85);
-   for(int i=0;i<35;i++){
-    double z=rem(i*.059+t*.456);
-    dab(c,f.x+z*R(15*i)*37,f.y-45*z,.6+rn(i*9+36)*1.16,shine,warmth*sin(z*M_PI));
-   }
- }
+ double t=k.t;
  if(t>=266.92){
   double d=t-267.,a=E(266.92,267.1,t);
   double strength=.66+.34*exp(-max(0.,d)*1.5);
-  haze(c,695,198,21,21,pearl,a*(.14+.07*sin(d*1.8)));
-  spark(c,695,198,5*strength,a*.36,shine);
+  haze(c,720,196,21,21,pearl,a*(.14+.07*sin(d*1.8)));
+  spark(c,720,196,5*strength,a*.36,shine);
  }
 }
 }

@@ -40,15 +40,14 @@ jobs:
                       print(path, error, flush=True)
                       if attempt == 3: raise
                       time.sleep(5 * (attempt + 1))
-          # Only the active timeline is published to new visitors. One
-          # previous directory may remain for players already in use.
+          # Validate both streams and every independent recovery print.
           import re
           revision = re.search(r"const filmRoot = 'music-video/assets/film/([0-9a-f]{12})/';", Path('player.js').read_text())[1]
           files = sorted(p for p in Path('assets').iterdir() if p.is_file())
           files += sorted(p for p in (Path('assets/film') / revision).rglob('*') if p.is_file())
           with ThreadPoolExecutor(max_workers=5) as pool:
               sizes = list(pool.map(check, files))
-          assert len(sizes) == 109
+          assert len(sizes) == 189
           print('Verified', len(sizes), 'files,', sum(sizes), 'bytes, including MP3 range requests')
           print('Verified player.js,', check(Path('player.js')), 'bytes')
           PY

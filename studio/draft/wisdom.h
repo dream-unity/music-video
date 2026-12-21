@@ -43,12 +43,12 @@ void draw(cairo_t*c,double t){
  Crown crown{c,t,w};
  for(int j:{-1,1}){
   int n=j==1?6:5;
-  crown.limb(j+17,695,198,.032,33,2.45,268.1,n,j);
-  for(int k:{-1,1})crown.limb(6+j*2+k,695,198,k*.715,30,1.95,268.94,n-1,j);
+  crown.limb(j+17,720,196,.032,33,2.45,268.1,n,j);
+  for(int k:{-1,1})crown.limb(6+j*2+k,720,196,k*.715,30,1.95,268.94,n-1,j);
  }
  for(int i=0;i<77;i++){
   double v=rn(45*i+39),a=t-267.-3.7*v;if(a<=0)continue;
-  double d=1-exp(-a*.46),x=695+sin(i*2.4+a*.14)*d*(167.+95*rn(i)),y=198+d*(R(2*i+4)*155-20);
+  double d=1-exp(-a*.46),x=720+sin(i*2.4+a*.14)*d*(167.+95*rn(i)),y=196+d*(R(2*i+4)*155-20);
   dab(c,x,y,.5+1.07*rn(i*7),shine,w*(.32+.29*sin(t*2.1+i*8)));
  }
  cairo_restore(c);

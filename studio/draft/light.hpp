@@ -1,6 +1,6 @@
 #pragma once
 // A continuous exposure pass on the assembled frame. It keeps moonlight,
-// weather, the backlit crest and the near figure in the same space.
+// weather, the backlit crest and both banks in the same space.
 namespace light {
 using namespace tide;
 inline void finish(cairo_surface_t *out,const Grade &k,lens::Mark view){
@@ -34,7 +34,7 @@ inline void finish(cairo_surface_t *out,const Grade &k,lens::Mark view){
    forest[i]=E(853,1030,x)+E(535,337,x);
    wet[i]=E(347,611,x);
    back[i]=gs((x-720)/182.f);
-   core[i]=gs((x-695)/140.f);
+   core[i]=gs((x-720)/140.f);
  }
  for(int j=0;j<ny;j++){
    float v=(j+.5f)/ny*2-1,y=view.y+v*268/view.z;
@@ -44,7 +44,7 @@ inline void finish(cairo_surface_t *out,const Grade &k,lens::Mark view){
    float exposure=shore*area;
    float flash=fire*E(392,169,y);
    float shafts=beam*E(422,134,y)*(1-k.ash);
-   float lantern=(bloom+.26*lamp)*gs((y-198)*.0088f);
+   float lantern=(bloom+.26*lamp)*gs((y-196)*.0088f);
    float skew=(y-float(s.sy))*(.38f*float(s.azimuth)+.039f);
    auto *p=(uint32_t*)(cairo_image_surface_get_data(out)+j*cairo_image_surface_get_stride(out));
    for(int i=0;i<nx;i++){
@@ -59,7 +59,7 @@ inline void finish(cairo_surface_t *out,const Grade &k,lens::Mark view){
      float cool=(blue+eclipse*.78f+shoal*.66f+sky*.28f)*saturation;
      float dark=(.17f+.18f*(1-dusk)+.12f*edge[i]+.061f*sq(v*v)+
            eclipse*.275f+k.storm*.18f+.086f*kelp+.105f*shoal-.12f*haze);
-     // Lift the toe of the curve so hatching, hair and folds stay visible.
+     // Lift the toe of the curve so hatching, wet stone and folds stay visible.
      float lift=mid*(12+27*l-dark*113+ray*54+12*haze+7*flash)+5*(1-l);
      float warm=mid*(amber*15+19*ray+12*flash+16*haze);
      r+=exposure*(lift+warm-38*cool-17*kelp*saturation);
