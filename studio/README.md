@@ -31,6 +31,7 @@ The assembly script fetches three exact commits, checks their file inventories a
 ```bash
 python3 studio/assemble.py ../shore-build
 cd ../shore-build/studio/draft
+node standby.cjs --check
 ./compile
 ./render -s 0 20.5 36.4 92.8 124.6 143.4 210.4 267.6 274
 g++ -O2 -std=c++17 check-motion.cpp $(pkg-config --cflags --libs cairo) -o check-motion
@@ -42,6 +43,8 @@ node test.cjs
 ```
 
 Frame ranges can be rendered independently. Each unit has 600 frames except the last one, which has 500. The full MP4 and self-contained HTML appear in draft. These commands leave the public player, published assets and deployment configuration alone. Run `./cover` in the assembled draft after compiling to regenerate the two full-height AVIFs, their WebP alternatives, preview and embedded backup. This updates the build copy of `player.js`. If publishing new artwork, transfer only the five generated covers (`coast-hd.avif`, `coast-economy.avif`, `coast-2904.webp`, `coast-2904-light.webp`, `coast-preview.webp`) and the corresponding player changes to music-video before staging. Keep the two source prints in Environment.
+
+The online standby animation comes from Environment’s `studio/draft/standby.css`. To change it without rerendering the film, pin the new Environment commit, assemble a new build, and run `node standby.cjs` in its draft folder. Copy the generated player back into the release and test it. The renderer job verifies that the bundled effect matches the pinned source. No extra stylesheet request is needed.
 
 The constrained connection path depends on a 48 kHz constant-rate MP3 with 240-byte frames and a Xing header. Recreate it from the repository root with the following command. Recheck byte counts, frame offsets and duration after changing encoders.
 
@@ -82,4 +85,4 @@ The script creates an isolated copy of the existing player and builds four strea
 
 ### Slow tablet regression
 
-From the prepared host checkout, run `node music-video/check-playback.mjs --slow` with `CHROME_BIN` set as above. This serves a cold local page at 1280 × 606. All resources share a 500 kbps budget with 350 ms request latency. The test taps Play as soon as the page is ready. It checks audio stalls, first motion, the decoded picture at 0:23 and the 95th percentile audio/video drift. Use the normal browser check separately for navigation, full-rate playback, captions and scrubbing.
+From the prepared host checkout, run `node music-video/check-playback.mjs --slow` with `CHROME_BIN` set as above. This serves a cold local page at 1280 × 606. All resources share a 500 kbps budget with 350 ms request latency. The test taps Play as soon as the page is ready. It checks audio stalls, first motion, the decoded picture at 0:23 and the 95th percentile audio/video drift. Add `--delayed` to tap after three seconds, when background transfers used to compete with the opening. Add `--full` to check playback through the final audio sample. The test rejects sustained picture freezes, reduced resolution, early endings and stalls. Use the normal browser check separately for navigation, full-rate playback, captions and scrubbing.

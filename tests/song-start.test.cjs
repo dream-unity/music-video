@@ -1446,3 +1446,51 @@ test('backward seek after downloading the outro keeps the same paced decoder',as
   assert.deepEqual(p.revoked,[]);
   assert.equal(p.audio.currentTime,57);
 });
+
+test('the 128 kbps recording has a verified index and paced ranges on measured Wi-Fi',async()=>{
+  const file=require('node:fs').readFileSync(asset(primary));
+  assert.equal(file.toString('ascii',103,107),'Info');
+  assert.equal(451+file.readUInt32BE(111)*384,file.length);
+  for(let i=451;i<file.length;i+=384) assert.equal(file.readUIntBE(i,3),0xfffb94);
+  const decoder=mp3Decoder();
+  const p=player({resources:[{name:'/music-video/player.js',responseStart:1,responseEnd:90,
+    encodedBodySize:64000,transferSize:64300}],ordinaryGet:true,MediaSource:decoder.MediaSource});
+  p.tap();
+  await settle();
+  const receive=async start=>{
+    const req=p.downloads.at(-1);
+    assert.equal(req.path,primary);
+    assert.equal(req.options.headers.Range,'bytes='+start+'-'+(start+65535));
+    req.respond(new Response(file.subarray(start,start+65536),{status:206,headers:{
+      'Content-Type':'audio/mpeg','Content-Range':'bytes '+start+'-'+(start+65535)+'/'+file.length
+    }}));
+    await settle();
+  };
+  p.audio.buffered={length:1,start:()=>0,end:()=>4.06};
+  await receive(0);
+  p.metadata();
+  p.playing();
+  p.seek.value='114.25';
+  fire(p.seek,'input');
+  const frame=Math.floor(114.25/.024)-12;
+  p.audio.buffered={length:1,start:()=>frame*.024,end:()=>frame*.024+6};
+  await receive(451+frame*384);
+  assert.equal(p.audio.currentTime,114.25);
+  assert.equal(p.requests.length,1);
+  assert.ok(!p.audio.paused);
+});
+
+test('the first recording range leaves room for the second keyframe before refilling',async()=>{
+  const p=await pacedPlayer({dataset:{stream:'buffering',buffered:'ready'}});
+  await answerRange(p);
+  await settle();
+  p.metadata();
+  p.playing();
+  p.audio.currentTime=.75;
+  fire(p.audio,'timeupdate');
+  assert.equal(p.downloads.length,1);
+  p.audio.currentTime=2.1;
+  fire(p.audio,'timeupdate');
+  assert.equal(p.downloads[1].options.headers.Range,'bytes=49152-114687');
+  p.tap();
+});

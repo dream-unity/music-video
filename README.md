@@ -15,10 +15,10 @@ The camera stays fixed through the entire 276.67-second film. The song drives th
 | flow | 1920 × 1080 | 15 | 900 kbps |
 | lean | 1920 × 1080 | 15 | 295 kbps |
 
-All four show the same 121∶45 panorama. The 1920-wide versions use a 121∶80 pixel aspect ratio. The shortest transfer covers the first two seconds. Subsequent transfers contain at most three independent two-second groups. The encoder checks every frame timestamp and seek point.
+All four show the same 121∶45 panorama. The 1920-wide versions use a 121∶80 pixel aspect ratio. The shortest transfer covers the first two seconds. Subsequent transfers contain at most three independent two-second groups. Every rendition can seek to the preceding two-second keyframe by byte range. The encoder checks every frame timestamp and seek point.
 
-- The preview is 7.5 KB, with a 2.2 KB backup inside the player. Each full cover is 2904 × 1080. Browsers can use AVIF or WebP. On a slow link the player can suspend an unfinished poster transfer during startup.
-- The standard MP3 stream uses 128 kbps. On slow connections the 80 kbps stream shares the link with video in short byte ranges where the browser supports MP3 MediaSource. The first audio append may wait up to 1.5 seconds for the opening picture. The player retains a native path and an ordinary download for servers rejecting range requests.
+- The preview is 7.5 KB, with a 2.2 KB backup inside the player. Each full cover is 2904 × 1080. Browsers can use AVIF or WebP. Play can suspend an unfinished poster transfer. Once the poster loads, a visible player can prime the first two seconds on MediaSource browsers. This skips Data Saver, reduced motion and hidden pages. Audio requires a user gesture.
+- The standard MP3 stream uses 128 kbps. Slow connections use 80 kbps. On supported browsers, both recordings can use short byte ranges to leave bandwidth for the film. The player measures the first video packets and keeps more buffered footage on marginal links. The first audio append may wait up to 1.5 seconds for the opening picture. The player retains a native path and an ordinary download for servers rejecting range requests.
 - At 500 kbps the lightest film and recording target about 375 kbps together, leaving some room for timing and transport overhead. That is a design budget. Link speed, device decoding and server latency all matter. When a link cannot sustain the film or a decoder is unavailable, 80 full-height prints follow the lyrics and interludes with dissolves. These are a fallback with limited motion. The motion preference takes precedence.
 
 ## Visual source
@@ -27,7 +27,7 @@ The three linked repositories contain the authoring code and original artwork. T
 
 | Repository | What to edit |
 | --- | --- |
-| [Environment](https://github.com/dream-unity/music-video-environment) | Landscape, sea, light, weather, plants and camera projection |
+| [Environment](https://github.com/dream-unity/music-video-environment) | Landscape, sea, light, weather, plants, camera projection and motion over the standby print |
 | [Life](https://github.com/dream-unity/music-video-life) | Animal artwork, motion and flight |
 | [Evolution](https://github.com/dream-unity/music-video-evolution) | Scene composition, visual timeline, human history and the finale |
 

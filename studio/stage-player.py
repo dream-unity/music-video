@@ -369,7 +369,7 @@ def prepare_film(master, film, jobs=3):
 def seek_offsets(film):
     """Map each independent keyframe to its sidx box for short range seeks."""
     offsets = {}
-    for name in ('lean', 'flow'):
+    for name in VARIANTS:
         table = []
         for i, (first, last) in enumerate(BOUNDARIES):
             data = (film / name / f'{i:02d}.m4s').read_bytes()
@@ -427,9 +427,9 @@ def make_stage(master, destination, jobs=3):
 <script defer src="/music-video/player.js"></script></head>
 <body><main id="view-journey"><div id="homepage-feature"></div></main></body></html>''')
     files = [f for f in assets.rglob('*') if f.is_file()]
-    # 11 shared assets, one adaptive playlist, 80 pairs of cue prints,
+    # Nine shared assets, one adaptive playlist, 80 pairs of cue prints,
     # plus a playlist, two init sections and 47 segments per rendition.
-    expected = 11 + 1 + 2 * 80 + len(VARIANTS) * (3 + len(BOUNDARIES))
+    expected = 9 + 1 + 2 * 80 + len(VARIANTS) * (3 + len(BOUNDARIES))
     verify(len(files) == expected, f'Expected {expected} staged assets, found {len(files)}')
     print(f'Staged {revision} with {len(files)} assets in {destination}', flush=True)
     return module

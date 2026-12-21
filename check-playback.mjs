@@ -100,37 +100,52 @@ async function exercise() {
 // downstream budget for the complete document, artwork, audio and movie.
 // Use the real decoder, without a browser extension or requests off the host.
 const slow=process.argv.includes('--slow');
-async function weakConnection(){
+const full=slow && process.argv.includes('--full');
+const settle=slow && process.argv.includes('--delayed') ? 3000 : 0;
+async function weakConnection(full,settle){
   if(document.readyState==='loading') await new Promise(resolve=>
     document.addEventListener('DOMContentLoaded',resolve,{once:true}));
   const q=selector=>document.querySelector(selector);
   const audio=q('#site-song'), button=q('.nature-play'), frame=q('.coast-frame');
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  if(settle) await wait(settle);
   const began=performance.now();
   let firstAudio,firstMotion,stalls=0,drift=[],decoded=0;
+  let lastClock=-1,stillSince=0,longestFreeze=0;
   audio.addEventListener('playing',()=>{firstAudio??=performance.now()-began;});
   audio.addEventListener('waiting',()=>{if(firstAudio!=null)stalls++;});
   button.dispatchEvent(new Event('pointerdown',{bubbles:true}));
   button.click();
-  while(audio.currentTime<24){
+  while(full ? !audio.ended : audio.currentTime<24){
     await wait(100);
     const now=performance.now()-began;
     const video=q('video');
     const visible=frame.classList.contains('filming') && video?.readyState>=2;
     if(visible && !video.paused) firstMotion??=now;
     if(now>6000 && (!firstAudio || !firstMotion)) throw Error('Cold start: '+[firstAudio,firstMotion]);
-    if(now>35000 || audio.error || video?.error) throw Error('Playback interrupted at '+audio.currentTime);
-    if(audio.currentTime>4)drift.push(visible?Math.abs(video.currentTime-audio.currentTime):Infinity);
+    if(now>(full?290000:35000) || audio.error || video?.error) throw Error('Playback interrupted at '+audio.currentTime);
+    if(audio.ended)break;
+    if(audio.currentTime>1) {
+      if(visible && (video.videoHeight!==1080 || video.videoWidth<1920)) throw Error('HD lost at '+audio.currentTime);
+      const moving=visible && !video.paused && video.currentTime>lastClock;
+      if(moving) stillSince=0;
+      else if(!stillSince) stillSince=now;
+      else longestFreeze=Math.max(longestFreeze,now-stillSince);
+      lastClock=video?.currentTime??-1;
+      drift.push(visible ? Math.abs(video.currentTime-audio.currentTime) : Infinity);
+    }
     if(audio.currentTime>=23 && !decoded) {
       if(!visible || video.paused || video.videoHeight!==1080 || video.videoWidth<1920) throw Error('No HD motion at 0:23');
       decoded=video.getVideoPlaybackQuality().totalVideoFrames;
     }
   }
-  button.click();
+  if(full){
+    if(!audio.ended || audio.currentTime<276.5)throw Error('Early end at '+audio.currentTime);
+  }else button.click();
   const p95=drift.sort((a,b)=>a-b)[Math.floor(.95*drift.length)];
   const report={kbps:500,latencyMs:350,audioMs:Math.round(firstAudio),videoMs:Math.round(firstMotion),
-    decodedAt23:decoded,stalls,p95DriftMs:Math.round(1000*p95)};
-  if(stalls || decoded<280 || p95>.25 || Math.abs(firstMotion-firstAudio)>1200)
+    settle,seconds:audio.currentTime,freezeMs:Math.round(longestFreeze),decodedAt23:decoded,stalls,p95DriftMs:Math.round(1000*p95)};
+  if(stalls || longestFreeze>350 || decoded<280 || p95>.15 || Math.abs(firstMotion-firstAudio)>500)
     throw Error(JSON.stringify(report));
   return report;
 }
@@ -186,7 +201,7 @@ async function check(width){
     let bytes;
     try{bytes=readFileSync(new URL('../'+file,import.meta.url))}catch{return res.writeHead(404).end()}
     if(file==='index.html') bytes=Buffer.from(bytes.toString().replace('</body>',()=>`<script>
-      (${(slow?weakConnection:exercise).toString()})().then(
+      (${(slow?weakConnection:exercise).toString()})(${full},${settle}).then(
         result=>fetch('/report?result='+encodeURIComponent(JSON.stringify(result))),
         error=>fetch('/report?error='+encodeURIComponent(error.message+' '+error.stack))
       );</script></body>`));
@@ -212,7 +227,7 @@ async function check(width){
       '--window-size='+width+','+(width===1280?606:900),url],{stdio:'ignore'});
     chrome.on('error',fail);
     chrome.on('exit',code=>fail(Error('Chrome exited '+code)));
-    timer=setTimeout(()=>fail(Error('Playback timed out')),60000);
+    timer=setTimeout(()=>fail(Error('Playback timed out')),full?325000:60000);
     console.log('Chrome playback',await result);
   } finally {
     pipe?.stop();

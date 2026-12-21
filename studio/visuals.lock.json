@@ -1,6 +1,6 @@
 {
   "environment": {
-    "commit": "f1656fa4098782fded19f39de558971671daeaa4",
+    "commit": "f0b5d46081508db2ddd93a8cfee731650b3534ea",
     "files": [
       "assets/coast-1819.webp",
       "assets/coast-858.webp",
@@ -18,6 +18,8 @@
       "studio/draft/light.hpp",
       "studio/draft/plants.hpp",
       "studio/draft/print.hpp",
+      "studio/draft/standby.cjs",
+      "studio/draft/standby.css",
       "studio/draft/stone.png",
       "studio/draft/water.h",
       "studio/draft/world.hpp",
