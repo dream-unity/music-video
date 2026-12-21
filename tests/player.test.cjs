@@ -252,7 +252,7 @@ const movieCode = mount('Film');
 const duration=8300/30;
 const filmPath='assets/film/e01fb26f3e11/';
 const filmRoot='music-video/'+filmPath;
-const smallPlaylist=filmRoot+'small/index.m3u8?v=2';
+const leanPlaylist=filmRoot+'lean/index.m3u8?v=2';
 const adaptivePlaylist=filmRoot+'adaptive.m3u8';
 const headerFor=size=>fs.readFileSync(path.join(root,filmPath,size,'start.mp4'));
 function segmentTimes(bytes) {
@@ -628,11 +628,25 @@ test('film respects reduced motion, viewport and tab visibility while audio adva
   assert.ok(v.paused);assert.ok(!c.audio.paused);
 });
 
+test('native playlist failures on phones retry with the lowest 1080p rate on the song clock',()=>{
+  for (const network of [{downlink:.5,effectiveType:'3g'},{}]) {
+    const c=camera({width:390,paused:false,t:23,network});
+    const v=c.videos[0];
+    assert.deepEqual(c.requests,[adaptivePlaylist]);
+    v.error={};c.event(v,'error');
+    c.advance(.75);
+    assert.deepEqual(c.requests,[adaptivePlaylist,leanPlaylist]);
+    c.loaded();c.decoded();
+    assert.equal(v.currentTime,c.audio.currentTime);
+    assert.ok(!c.audio.paused && !v.paused);
+  }
+});
+
 test('film failures lower the bitrate once and leave the audio running',()=>{
   const c=camera({paused:false,t:30});
   const v=c.videos[0];
   for(let i=0;i<3;i++){v.error={};c.event(v,'error');c.event(c.audio,'timeupdate')}
-  assert.deepEqual(c.requests,[adaptivePlaylist,smallPlaylist]);
+  assert.deepEqual(c.requests,[adaptivePlaylist,leanPlaylist]);
   assert.equal(c.audio.currentTime,30);assert.ok(!c.audio.paused);
 });
 
@@ -1217,11 +1231,11 @@ test('a failed source can reconnect on the audio clock without another tap or ne
   const c=camera({paused:false,t:28});
   const v=c.videos[0];
   for(let i=0;i<2;i++){v.error={};c.event(v,'error')}
-  assert.deepEqual(c.requests,[adaptivePlaylist,smallPlaylist]);
+  assert.deepEqual(c.requests,[adaptivePlaylist,leanPlaylist]);
   c.advance(.3);
   assert.equal(c.requests.length,2);
   c.advance(1.2);
-  assert.deepEqual(c.requests,[adaptivePlaylist,smallPlaylist,smallPlaylist]);
+  assert.deepEqual(c.requests,[adaptivePlaylist,leanPlaylist,leanPlaylist]);
   c.loaded();c.decoded();
   assert.ok(c.classes.has('filming') && !v.paused && !c.audio.paused);
   assert.equal(v.currentTime,c.audio.currentTime);
@@ -1331,7 +1345,7 @@ test('a throttled native playlist can recover beyond the opening without interru
   v.buffered=ranges([[0,31]]);
   c.event(v,'waiting');
   c.advance(8.5);
-  assert.deepEqual(c.requests,[adaptivePlaylist,smallPlaylist]);
+  assert.deepEqual(c.requests,[adaptivePlaylist,leanPlaylist]);
   c.loaded();c.decoded();
   assert.equal(v.currentTime,39.5);
   assert.ok(!c.audio.paused && !v.paused);

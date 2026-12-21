@@ -165,7 +165,7 @@ function metered(){
 }
 
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.avif':'image/avif',
-  '.svg':'image/svg+xml','.mp3':'audio/mpeg','.m4s':'video/mp4','.mp4':'video/mp4','.webmanifest':'application/manifest+json'};
+  '.svg':'image/svg+xml','.mp3':'audio/mpeg','.m3u8':'application/vnd.apple.mpegurl','.m4s':'video/iso.segment','.mp4':'video/mp4','.webmanifest':'application/manifest+json'};
 async function check(width){
   const profile=mkdtempSync(join(tmpdir(),'poi-chrome-'));
   let finish,fail,timer,chrome;

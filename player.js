@@ -1743,7 +1743,11 @@ html.nature-open {overflow:hidden}
       if (native || !supported(mime)) {
         if (!film.canPlayType('application/vnd.apple.mpegurl')) {usePrints();return;}
         s.native=true;
-        film.src=filmRoot+(limited?'lean/index.m3u8?v=2':weakDecoder?'small/index.m3u8?v=2':'adaptive.m3u8');
+        // A native stall can be caused by the link as well as the decoder.
+        // Retry at the lowest 1080p rate even on phones already using a
+        // 1920-wide rendition. A 2.7 Mbps retry can outspend a slow link.
+        const recoverLean=limited || weakDecoder || restarts>0;
+        film.src=filmRoot+(recoverLean?'lean/index.m3u8?v=2':'adaptive.m3u8');
         return;
       }
       let source;

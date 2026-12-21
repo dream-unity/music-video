@@ -33,6 +33,9 @@ jobs:
                           req = urllib.request.Request(root + path.as_posix(), headers={'Range':'bytes=4096-8191'})
                           with urllib.request.urlopen(req, timeout=30) as part:
                               assert part.status == 206 and part.read() == path.read_bytes()[4096:8192]
+                      if path.suffix == '.m3u8': assert kind in ('application/vnd.apple.mpegurl','application/x-mpegurl'),kind
+                      if path.suffix == '.m4s': assert kind in ('video/iso.segment','video/mp4'),kind
+                      if path.suffix == '.mp4': assert kind == 'video/mp4',kind
                       if path.suffix == '.webp': assert kind == 'image/webp', kind
                       if path.suffix == '.avif': assert kind in ('image/avif', 'application/octet-stream'), kind
                       if path.suffix == '.svg': assert kind == 'image/svg+xml', kind
