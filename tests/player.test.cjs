@@ -453,6 +453,30 @@ test('native film handles stalled audio, paused seeks, ending and replay on a si
   assert.equal(c.videos.length,1);
 });
 
+test('a brief audio underrun resumes the current decoded group without an expensive seek',async ()=>{
+  for (const mse of [false,true]) {
+    const c=camera({mse,paused:false});
+    if (!mse) c.loaded();
+    await new Promise(setImmediate);
+    c.advance(1.818);
+    const v=c.videos[0];
+    c.event(c.audio,'waiting');
+    assert.ok(v.paused);
+    c.audio.currentTime+=.071;
+    c.event(c.audio,'playing');
+    await new Promise(setImmediate);
+    assert.deepEqual(c.seeks,[]);
+    assert.ok(!v.paused && v.playbackRate>1 && v.playbackRate<=1.08);
+    for(let n=0;n<7;n++) c.advance(.25);
+    assert.ok(Math.abs(c.audio.currentTime-v.currentTime)<1/30);
+    assert.equal(c.audio.playbackRate,1);
+    c.audio.paused=true;
+    c.event(c.audio,'pause');
+    c.skip(3.68);
+    assert.equal(c.seeks.at(-1),3.68);
+  }
+});
+
 test('film respects reduced motion, viewport and tab visibility while audio advances',async ()=>{
   const c=camera({reduced:true,paused:false});
   assert.equal(c.requests.length,0);

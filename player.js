@@ -1263,12 +1263,19 @@ html.nature-open {overflow:hidden}
       // A new user seek can replace an earlier seek to an evicted frame.
       // Only consume the target once, even if seeked is delayed.
       if (align) {
+        if (blocked && !audio.paused && !playingSeek) return;
         align=false;
         lastJump=performance.now();
-        if (film.playbackRate!==(audio.playbackRate||1)) film.playbackRate=audio.playbackRate||1;
         const scrubbing=playingSeek;
         playingSeek=false;
-        if (Math.abs(difference)>1/fps) {
+        // An audio underrun may leave only two or three frames between the
+        // clocks. Re-seeking near the end of a GOP can turn that into a full
+        // second of decoding. Retain those pictures and close the gap gently.
+        const resumeBuffered=!scrubbing && animate() && !film.seeking && film.readyState>=3 &&
+          frame.classList.contains('filming') && Math.abs(difference)<.15;
+        if (resumeBuffered) trimRate(difference);
+        else if (film.playbackRate!==(audio.playbackRate||1)) film.playbackRate=audio.playbackRate||1;
+        if (!resumeBuffered && Math.abs(difference)>1/fps) {
           let target=t;
           if(scrubbing && !s.native && animate() && film.videoWidth && Math.abs(difference)>.7) {
             const size=s.size, key=Math.floor(t/2)*2;
