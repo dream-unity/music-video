@@ -1301,6 +1301,37 @@ test('an interrupted connection preserves buffered video and resumes at the song
   assert.ok(!v.paused && !c.audio.paused);
 });
 
+test('after a Wi-Fi handover with no runway, fetch a future lean key rather than the expired opening',async ()=>{
+  for (const resume of [true,false]) {
+    let release;
+    const c=camera({mse:true,paused:false,hls:false,serveRanges:true,network:{downlink:.5},
+      hold(url) {
+        if(!release && url.endsWith('01.m4s')) return new Promise(r=>{release=r});
+      }
+    });
+    await new Promise(setImmediate);
+    const v=c.videos[0];
+    c.event(c.win,'offline');
+    c.advance(2.13);
+    c.event(v,'waiting');
+    release();
+    if(!resume) { c.audio.paused=true; c.event(c.audio,'pause'); }
+    c.event(c.win,'online');
+    await new Promise(setImmediate);
+    if(resume) {
+      assert.equal(c.requestedRanges[0]?.[0],filmRoot+'lean/01.m4s');
+      assert.ok(c.parts.some(([start])=>start===4));
+      c.advance(2);
+    } else {
+      assert.deepEqual(c.requestedRanges,[]);
+    }
+    if(v.seeking)c.decoded();
+    assert.equal(c.audio.currentTime,v.currentTime);
+    assert.equal(v.paused,!resume);
+    assert.equal(c.codecs.length,1);
+  }
+});
+
 test('one mobile buffer quota exception lowers memory use without recreating the player',async ()=>{
   let failed=false;
   const c=camera({mse:true,paused:false,hls:false,quota(parts){

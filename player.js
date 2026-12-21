@@ -2093,6 +2093,16 @@ html.nature-open {overflow:hidden}
         track.timer=0;
         track.errors=0;
         track.retarget=true;
+        // On reconnect the song can already be beyond the last good
+        // frame. Spending a slow transfer on expired footage can put the
+        // film several verses behind. Preserve buffered and paused frames.
+        if (track.size==='lean' && track.buffer && audio && animate() && show()) {
+          const t=position();
+          if (t>1 && t<duration-2 && !contains(track.buffer.buffered,t)) {
+            track.joinAt=0;
+            track.joinTime=Math.min(276,Math.ceil((t+1.12)/2)*2);
+          }
+        }
       }
       update();
     });
