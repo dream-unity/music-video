@@ -7,11 +7,16 @@ const { source, mount } = require('./player-source.cjs');
 const loader = mount('Song');
 const primary = source.match(/data-stream="([^"]+)"/)[1];
 const backup = source.match(/<audio[^>]+data-src="([^"]+)"/)[1];
+const lite = source.match(/<audio[^>]+data-lite="([^"]+)"/)[1];
+const asset = path => require('node:path').join(__dirname,'..',path.replace(/^music-video\//,''));
+const fileSize = path => require('node:fs').statSync(asset(path)).size;
+const recordingBytes = fileSize(lite);
 const fire = (el, type) => el.dispatchEvent(new Event(type));
 
 // Run the actual browser player. A decoder can settle a play() promise and
 // dispatch media events in separate tasks, even after a pause or a new tap.
-function player({online = true, saveData = false, loading = false, latency = 0, effectiveType = '4g', ordinaryGet = false, MediaSource} = {}) {
+function player({online = true, saveData = false, loading = false, latency = 0, effectiveType = '4g',
+    downlink, resources = [], ordinaryGet = false, MediaSource, frame} = {}) {
   let now = 100, serial = 0;
   const timers = new Map();
   function tick(ms) {
@@ -41,7 +46,15 @@ function player({online = true, saveData = false, loading = false, latency = 0, 
   }
   const window = element(), document = element(), panel = element(), details = element();
   const toggle = element(), error = element(), clock = element(), seek = element();
-  const navigator = {onLine:online, connection:{saveData,effectiveType}};
+  const navigator = {onLine:online, connection:{saveData,effectiveType,downlink}};
+  if (frame) {
+    document.querySelector = name => name === '.coast-frame' ? frame : null;
+    window.MutationObserver = class {
+      constructor(callback) { this.callback = callback; }
+      observe(target) { target.notify = this.callback; }
+      disconnect() { delete frame.notify; }
+    };
+  }
   const requests = [];
   const downloads = [], revoked = [];
   if (ordinaryGet) Object.assign(window,{
@@ -53,14 +66,14 @@ function player({online = true, saveData = false, loading = false, latency = 0, 
     fetch:(path,options)=>new Promise((resolve,reject)=>{
       downloads.push({
         path,options,reject,respond:resolve,
-        finish(status=200,type='audio/mpeg',size=4427203) {
+        finish(status=200,type='audio/mpeg',size=fileSize(path)) {
           resolve({status,blob:async()=>({type,size})});
         }
       });
     })
   });
   const audio = Object.assign(element(), {
-    id:'site-song', dataset:{stream:primary, src:backup}, preload:'metadata',
+    id:'site-song', dataset:{stream:primary, src:backup, lite}, preload:'metadata',
     paused:true, ended:false, seeking:false, readyState:0, duration:NaN,
     currentTime:0, error:null, buffered:{length:0},
     play() {
@@ -94,7 +107,8 @@ function player({online = true, saveData = false, loading = false, latency = 0, 
     replaceWith() { this.isConnected = false; }
   };
   document.getElementById = id => id === 'site-song-source' ? source : null;
-  const env = {document, navigator, location:{hash:''}, performance:{now:() => now,getEntriesByType:()=>[{responseStart:latency+10,requestStart:10}]},
+  const env = {document, navigator, location:{hash:''}, performance:{now:() => now,
+    getEntriesByType:key=>key==='resource'?resources:[{responseStart:latency+10,requestStart:10}]},
     setTimeout:timeout,clearTimeout:id => timers.delete(id)};
   vm.runInNewContext(loader,{...env,window:Object.assign(window,env)});
   return {
@@ -117,7 +131,7 @@ test('first tap calls play synchronously, including when data saving is on', () 
     const p = player({saveData});
     assert.equal(p.requests.length,0);
     p.tap();
-    assert.deepEqual(p.requests.map(r => r.src),[primary]);
+    assert.deepEqual(p.requests.map(r => r.src),[saveData?lite:primary]);
     p.metadata();
     p.playing();
     assert.equal(p.busy(),false);
@@ -209,7 +223,7 @@ test('one decoder has a bounded startup deadline even when both files time out',
     const p = player({loading:true,saveData,effectiveType:'3g'});
     p.tap();
     p.tick(20000);
-    assert.deepEqual(p.requests.map(r=>r.src),[primary,backup]);
+    assert.deepEqual(p.requests.map(r=>r.src),[lite,primary]);
     assert.equal(p.audio.paused,true);
     assert.equal(p.busy(),false);
   }
@@ -224,7 +238,7 @@ test('early interaction warms one stream without sound and respects data saver',
     assert.equal(p.audio.src,saveData?'':primary);
     assert.equal(p.requests.length,0);
     p.tap();
-    assert.deepEqual(p.requests.map(r=>r.src),[primary]);
+    assert.deepEqual(p.requests.map(r=>r.src),[saveData?lite:primary]);
   }
 });
 
@@ -315,7 +329,7 @@ test('data saving defers the request until an explicit waveform gesture and pres
   p.metadata();
   p.tap();
   assert.equal(p.audio.currentTime,172.1);
-  assert.equal(p.audio.src,primary);
+  assert.equal(p.audio.src,lite);
 });
 
 test('a stalled decoder with continually arriving bytes cannot keep the player busy forever', () => {
@@ -597,7 +611,7 @@ const settle = () => new Promise(resolve=>setImmediate(resolve));
 test('after two range failures one ordinary GET preserves the lyric, decoder and replay', async () => {
   const p = rangeFailure();
   const {path,options,finish} = p.downloads[0];
-  assert.equal(path,primary);
+  assert.equal(path,lite);
   assert.equal(options.mode,'same-origin');
   assert.equal(options.redirect,'error');
   assert.equal(options.cache,'no-store');
@@ -656,7 +670,13 @@ test('a hung GET, partial body, HTML response or transport failure ends cleanly 
     const request = p.downloads[0];
     if (scenario === 'timeout') p.tick(19000);
     if (scenario === 'partial') request.finish(206);
-    if (scenario === 'html') request.finish(200,'text/html');
+    if (scenario === 'html') {
+      for (const delay of [1000,2000,0]) {
+        p.downloads.at(-1).finish(200,'text/html');
+        await settle();
+        p.tick(delay);
+      }
+    }
     if (scenario === 'empty') request.finish(200,'audio/mpeg',0);
     if (scenario === 'network') request.reject(new Error('offline'));
     await settle();
@@ -665,7 +685,7 @@ test('a hung GET, partial body, HTML response or transport failure ends cleanly 
     assert.equal(p.busy(),false);
     assert.equal(p.label(),'Play True Nature');
     assert.equal(p.requests.length,2);
-    assert.equal(p.downloads.length,1);
+    assert.equal(p.downloads.length,scenario==='html'?3:1);
     p.tap();
     p.metadata();
     p.playing();
@@ -820,10 +840,15 @@ test('a pause cancels the delayed retry and a persistent 503 cannot keep trying'
     await settle();
     if (cancel) p.tap();
     p.tick(1200);
-    if (!cancel) p.downloads[1].finish(503);
+    if (!cancel) {
+      p.downloads[1].finish(503);
+      await settle();
+      p.tick(2000);
+      p.downloads[2].finish(503);
+    }
     await settle();
     p.tick(120000);
-    assert.equal(p.downloads.length,cancel ? 1 : 2);
+    assert.equal(p.downloads.length,cancel ? 1 : 3);
     assert.equal(p.busy(),false);
     assert.equal(Boolean(p.error.textContent),!cancel);
     assert.equal(p.audio.paused,true);
@@ -834,10 +859,6 @@ test('a pause cancels the delayed retry and a persistent 503 cannot keep trying'
     assert.equal(p.error.textContent,'');
   }
 });
-
-const recordingBytes = require('node:fs').statSync(
-  require('node:path').join(__dirname,'..','assets','true-nature-stream.mp3')
-).size;
 
 test('only a complete compact MP3 can become the local playable copy', async () => {
   for (const size of [64000,recordingBytes-1,recordingBytes,recordingBytes+1]) {
@@ -850,17 +871,19 @@ test('only a complete compact MP3 can become the local playable copy', async () 
 });
 
 // Exercise the actual asynchronous reader and video-independent audio buffer.
-function copyStream(p) {
+function copyStream(p, length = true) {
   const request = p.downloads.at(-1);
   let packets;
   const body = new ReadableStream({start(controller) { packets = controller; }});
   request.options.signal.addEventListener('abort',()=>packets.error(new Error('Aborted')));
   request.respond(new Response(body,{
-    status:206,
+    status:length?206:200,
     headers:{
       'Content-Type':'audio/mp3',
-      'Content-Length':String(recordingBytes),
-      'Content-Range':'bytes 0-' + (recordingBytes - 1) + '/' + recordingBytes
+      ...(length ? {
+        'Content-Length':String(recordingBytes),
+        'Content-Range':'bytes 0-' + (recordingBytes - 1) + '/' + recordingBytes
+      } : {})
     }
   }));
   return packets;
@@ -868,7 +891,11 @@ function copyStream(p) {
 
 function mp3Decoder() {
   const buffer = Object.assign(new EventTarget(), {
-    received:0, batches:0, complete:false,
+    received:0, batches:0, complete:false, resets:0,
+    abort() {
+      if (this.source?.readyState==='ended') throw new Error('Cannot abort an ended source');
+      this.resets++;
+    },
     appendBuffer(bytes) {
       this.received += bytes.length;
       this.batches++;
@@ -883,9 +910,10 @@ function mp3Decoder() {
     }
     addSourceBuffer(mime) {
       assert.equal(mime,'audio/mpeg');
+      this.readyState='open';buffer.source=this;
       return buffer;
     }
-    endOfStream() { buffer.complete = true; }
+    endOfStream() { this.readyState='ended';buffer.complete = true; }
   };
   return buffer;
 }
@@ -894,10 +922,10 @@ test('a slow ordinary transfer starts in batches and preserves paused seeks duri
   const decoder = mp3Decoder();
   const p = rangeFailure(decoder.MediaSource);
   const packets = copyStream(p);
-  for (let i=0; i<8; ++i) packets.enqueue(new Uint8Array(8192));
+  for (let i=0; i<2; ++i) packets.enqueue(new Uint8Array(8192));
   await settle();
   assert.equal(decoder.batches,1);
-  assert.equal(decoder.received,65536);
+  assert.equal(decoder.received,16384);
   assert.equal(decoder.appendWindowEnd,276.64);
   assert.equal(p.audio.src,'blob:local/true-nature');
   p.metadata();
@@ -909,7 +937,7 @@ test('a slow ordinary transfer starts in batches and preserves paused seeks duri
   assert.equal(p.audio.currentTime,153.1);
   assert.equal(p.audio.paused,true);
   p.tick(10800);
-  packets.enqueue(new Uint8Array(65536));
+  packets.enqueue(new Uint8Array(131072-16384));
   await settle();
   p.tick(10800);
   packets.enqueue(new Uint8Array(recordingBytes-131072));
@@ -1029,4 +1057,392 @@ test('a frozen tab cannot automatically retry a long-expired play gesture', asyn
   assert.equal(p.downloads.length,1);
   assert.equal(p.label(),'Play True Nature');
   assert.equal(p.audio.paused,true);
+});
+
+test('the lite MP3 has the exact constant-rate frame index used for seeks', () => {
+  const bytes = require('node:fs').readFileSync(asset(lite));
+  assert.equal(bytes.toString('ascii',103,107),'Info');
+  const frames = bytes.readUInt32BE(111);
+  assert.equal(307 + frames*240,bytes.length);
+  assert.ok(Math.abs(frames * .024 - 276.64) < .05);
+  for (let i=307; i<bytes.length; i+=240) {
+    // MPEG-1 Layer III at 80 kbps/48 kHz without frame padding.
+    assert.equal(bytes.readUIntBE(i,3),0xfffb64,'frame at byte ' + i);
+  }
+});
+
+test('congested Wi-Fi and cellular estimates choose the smaller MP3 without downgrading a cached page', () => {
+  assert.ok(recordingBytes < fileSize(primary) * .65);
+  const slowResource = {name:'https://example.org/music-video/assets/coast-2904.avif',
+    responseStart:1,responseEnd:99,encodedBodySize:16384,transferSize:16684};
+  for (const options of [{downlink:.5}, {downlink:2}, {effectiveType:'slow-2g'}, {effectiveType:'3g'},
+                        {resources:[slowResource]}, {resources:[{...slowResource,name:'/music-video/player.js'}]}]) {
+    const p = player(options);
+    p.tap();
+    p.fail();
+    assert.deepEqual(p.requests.map(r=>r.src),[lite,primary]);
+    assert.equal(p.downloads.length,0);
+  }
+  for (const resources of [[], [{...slowResource,transferSize:0}], [{...slowResource,name:'/other.js'}],
+                           [{...slowResource,responseStart:98}]]) {
+    const p = player({resources,downlink:10});
+    p.tap();
+    assert.equal(p.audio.src,primary);
+  }
+});
+
+test('ordinary retries can outlast a short gateway outage and skip an HTML login page', async () => {
+  const p = rangeFailure();
+  p.downloads[0].finish(503);
+  await settle();
+  p.tick(1000);
+  p.downloads[1].finish(200,'text/html');
+  await settle();
+  p.tick(1999);
+  assert.equal(p.downloads.length,2);
+  assert.equal(p.error.textContent,'');
+  p.tick(1);
+  assert.deepEqual(p.downloads.map(r=>r.path),[lite,primary,lite]);
+  p.downloads[2].finish();
+  await settle();
+  p.metadata();
+  p.playing();
+  assert.equal(p.audio.currentTime,38.2);
+  assert.equal(p.busy(),false);
+});
+
+test('an ordinary response without Content-Length plays after 16 KiB and preserves a partial transfer', async () => {
+  const decoder = mp3Decoder();
+  const p = rangeFailure(decoder.MediaSource);
+  const packets = copyStream(p,false);
+  packets.enqueue(new Uint8Array(16384));
+  await settle();
+  assert.equal(decoder.received,16384);
+  assert.equal(p.audio.src,'blob:local/true-nature');
+  packets.enqueue(new Uint8Array(recordingBytes-16384));
+  packets.close();
+  await settle();
+  assert.equal(decoder.received,recordingBytes);
+  assert.equal(decoder.complete,true);
+});
+
+async function pacedPlayer(frame) {
+  const decoder = mp3Decoder();
+  const p = player({downlink:.5,ordinaryGet:true,MediaSource:decoder.MediaSource,frame});
+  p.audio.buffered = {length:1,start:()=>0,end:()=>Math.max(0,decoder.received-307)/10000};
+  fire(p.panel,'touchstart');
+  assert.equal(p.audio.src,'');
+  assert.equal(p.downloads.length,0);
+  p.tap();
+  assert.deepEqual(p.requests.map(r=>r.src),['blob:local/true-nature'],'play inside the first tap');
+  await settle();
+  assert.equal(p.downloads.length,1);
+  assert.equal(p.downloads[0].options.headers.Range,'bytes=0-49151');
+  return {...p,decoder};
+}
+
+function answerRange(p, body, contentRange, expectedStart = p.decoder.received) {
+  const request = p.downloads.at(-1);
+  assert.equal(request.path,lite);
+  assert.equal(request.options.priority,'high');
+  const [start,end] = request.options.headers.Range.slice(6).split('-').map(Number);
+  assert.equal(start,expectedStart,'no gap or duplicate download');
+  assert.ok(end < recordingBytes && end-start < 65536);
+  request.respond(new Response(body || new Uint8Array(end-start+1), {
+    status:206, headers:{'Content-Type':'audio/mpeg',
+      'Content-Range':contentRange || 'bytes ' + start + '-' + end + '/' + recordingBytes}
+  }));
+}
+
+test('first audio batch waits only for an active film and releases on ready, timeout, hide or pause', async () => {
+  for (const outcome of ['ready','limit','hide','cancel','not requested']) {
+    const frame = {dataset:{stream:outcome==='not requested'?'':'buffering'}};
+    const p = await pacedPlayer(frame);
+    let packets;
+    answerRange(p,new ReadableStream({start(controller) { packets = controller; }}));
+    packets.enqueue(new Uint8Array(16384));
+    await settle();
+    if (outcome !== 'not requested') {
+      p.tick(1499);
+      await settle();
+      assert.equal(p.decoder.received,0);
+      if (outcome === 'ready') { frame.dataset.buffered='ready'; frame.notify(); }
+      if (outcome === 'limit') p.tick(1);
+      if (outcome === 'hide') p.visibility(true);
+      if (outcome === 'cancel') p.tap();
+      await settle();
+    }
+    assert.equal(frame.notify,undefined);
+    assert.equal(p.decoder.received,outcome==='cancel'?0:16384);
+    if (outcome==='cancel') {
+      assert.ok(p.downloads[0].options.signal.aborted);
+      assert.equal(p.audio.paused,true);
+      assert.equal(p.requests.length,1);
+      assert.equal(p.error.textContent,'');
+      p.tap();
+      await settle();
+      assert.equal(p.downloads.length,2);
+    }
+    p.tap();
+  }
+});
+
+test('low bandwidth ranges pace the complete MP3 to the real clock, with no fetches during pause', async () => {
+  const p = await pacedPlayer();
+  answerRange(p);
+  await settle();
+  p.metadata();
+  p.playing();
+  assert.equal(p.downloads.length,1,'leave bandwidth free for the opening film');
+  p.tap();
+  p.tick(30000);
+  assert.equal(p.downloads.length,1);
+  assert.equal(p.audio.paused,true);
+  p.tap();
+  p.playing();
+  let answered=1;
+  for (let step=1; step<=552; ++step) {
+    p.audio.currentTime = step/2;
+    fire(p.audio,'timeupdate');
+    p.tick(500);
+    assert.ok(p.audio.buffered.end(0) >= p.audio.currentTime);
+    if (p.downloads.length > answered) {
+      assert.equal(p.downloads.length,++answered);
+      assert.ok(p.audio.buffered.end(0) - p.audio.currentTime <= 4.5);
+      answerRange(p);
+      await settle();
+    }
+  }
+  assert.equal(p.decoder.received,recordingBytes);
+  assert.equal(p.decoder.complete,true);
+  assert.equal(p.requests.length,2,'the only extra play came from the explicit resume');
+  assert.equal(p.error.textContent,'');
+});
+
+test('a distant waveform seek stays paced with frame-aligned preroll and no download of intervening minutes', async () => {
+  for (const paused of [true,false]) {
+    const p = await pacedPlayer();
+    answerRange(p);
+    await settle();
+    p.metadata();
+    p.playing();
+    if (paused) p.tap();
+    p.seek.value='2.2';
+    fire(p.seek,'input');
+    assert.equal(p.audio.currentTime,2.2);
+    assert.equal(p.audio.src,'blob:local/true-nature');
+    const requested = p.downloads.length;
+    assert.equal(requested,paused ? 1 : 2,'a playing seek inside the buffer may top up the next few seconds');
+    p.seek.value='187.7';
+    fire(p.seek,'input');
+    fire(p.seek,'change');
+    assert.equal(p.audio.src,'blob:local/true-nature');
+    assert.equal(p.audio.paused,paused);
+    assert.equal(p.audio.currentTime,187.7);
+    assert.equal(p.downloads.length,requested + 1);
+    assert.equal(p.downloads[requested-1].options.signal.aborted,true);
+    assert.equal(p.decoder.resets,1);
+    const frame = Math.floor(187.7/.024)-12;
+    assert.equal(p.decoder.timestampOffset,frame*.024-1105/48000);
+    assert.equal(p.decoder.appendWindowEnd,276.64);
+    const start = 307 + frame*240;
+    p.audio.buffered={length:1,start:()=>frame*.024,end:()=>frame*.024+4.9};
+    answerRange(p,null,null,start);
+    await settle();
+    assert.equal(p.downloads.length,requested+1,'unnecessary requests would compete with film seeks');
+    assert.deepEqual(p.revoked,[]);
+  }
+});
+
+test('a seek back into an earlier buffered passage retargets its next MP3 range', async () => {
+  const p = await pacedPlayer();
+  answerRange(p);
+  await settle();
+  p.metadata();
+  p.playing();
+  const ranges = [[0,4.86]];
+  p.audio.buffered = {
+    get length() { return ranges.length; },
+    start:i=>ranges[i][0], end:i=>ranges[i][1]
+  };
+  const seek = t => {
+    p.seek.value=String(t);
+    fire(p.seek,'input');
+    fire(p.seek,'change');
+  };
+  const start = t => 307 + (Math.floor(t/.024)-12)*240;
+  for (const t of [210,20]) {
+    seek(t);
+    ranges.push([t-.3,t+4.56]);
+    ranges.sort((a,b)=>a[0]-b[0]);
+    answerRange(p,null,null,start(t));
+    await settle();
+  }
+  // 213 is still playable, but the next bytes for 20 cannot sustain it.
+  seek(213);
+  assert.equal(p.downloads.length,4);
+  assert.equal(p.downloads[2].options.signal.aborted,true);
+  assert.equal(p.downloads[3].options.headers.Range,'bytes='+start(213)+'-'+(start(213)+49151));
+  assert.equal(p.requests.length,1);
+  assert.equal(p.audio.currentTime,213);
+  assert.equal(p.audio.paused,false);
+});
+
+test('returning to zero before metadata redirects a paused range even if the clock is already zero', async () => {
+  const decoder = mp3Decoder();
+  const p = player({saveData:true,ordinaryGet:true,MediaSource:decoder.MediaSource});
+  for (const t of [210,0]) {
+    p.seek.value=String(t);
+    fire(p.seek,'input');
+    fire(p.seek,'change');
+    await settle();
+  }
+  answerRange({...p,decoder},null,null,307+(Math.floor(210/.024)-12)*240);
+  await settle();
+  p.metadata();
+  assert.equal(p.downloads.length,2);
+  assert.equal(p.downloads[0].options.signal.aborted,true);
+  assert.equal(p.downloads[1].options.headers.Range,'bytes=0-49151');
+  assert.equal(p.requests.length,0);
+  assert.equal(p.audio.currentTime,0);
+  assert.equal(p.audio.paused,true);
+});
+
+test('a seek before the first tap loads only the requested passage without starting playback', async () => {
+  const decoder = mp3Decoder();
+  const p = player({saveData:true,ordinaryGet:true,MediaSource:decoder.MediaSource});
+  p.seek.value='89.5';
+  fire(p.seek,'input');
+  fire(p.seek,'change');
+  await settle();
+  const frame = Math.floor(89.5/.024)-12;
+  assert.equal(decoder.timestampOffset,frame*.024-1105/48000);
+  answerRange({...p,decoder},null,null,307 + frame*240);
+  await settle();
+  p.metadata();
+  assert.equal(p.requests.length,0);
+  assert.equal(p.downloads.length,1);
+  assert.equal(p.audio.currentTime,89.5);
+  assert.equal(p.audio.paused,true);
+  p.tap();
+  p.playing();
+  assert.equal(p.audio.currentTime,89.5);
+  assert.equal(p.audio.paused,false);
+});
+
+test('two failed paced transfers retain the clock and retry the first byte not already decoded', async () => {
+  const p = await pacedPlayer();
+  answerRange(p);
+  await settle();
+  p.metadata();
+  p.playing();
+  p.audio.currentTime=.6;
+  fire(p.audio,'timeupdate');
+  let packets;
+  answerRange(p,new ReadableStream({start(controller) { packets=controller; }}));
+  packets.enqueue(new Uint8Array(17003));
+  await settle();
+  packets.error(new TypeError('connection interrupted'));
+  await settle();
+  assert.equal(p.decoder.received,49152+17003);
+  p.tick(300);
+  p.audio.currentTime=2.1;
+  fire(p.audio,'timeupdate');
+  p.downloads.at(-1).finish(503);
+  await settle();
+  p.tick(1100);
+  p.audio.currentTime=3.2;
+  fire(p.audio,'timeupdate');
+  assert.equal(p.downloads.length,4);
+  answerRange(p);
+  await settle();
+  assert.equal(p.requests.length,1);
+  assert.equal(p.audio.currentTime,3.2);
+  assert.equal(p.audio.paused,false);
+  assert.equal(p.error.textContent,'');
+});
+
+test('Wi-Fi switching preserves the paced decoder and refills immediately when online', async () => {
+  const p = await pacedPlayer();
+  answerRange(p);
+  await settle();
+  p.metadata();
+  p.playing();
+  p.network(false);
+  for (let i=1; i<=6; ++i) {
+    p.audio.currentTime=i/2;
+    fire(p.audio,'timeupdate');
+    p.tick(500);
+  }
+  assert.equal(p.downloads.length,1);
+  p.network(true);
+  assert.equal(p.downloads.length,2);
+  answerRange(p);
+  await settle();
+  assert.equal(p.requests.length,1);
+  assert.equal(p.audio.currentTime,3);
+  assert.equal(p.audio.paused,false);
+  assert.equal(p.error.textContent,'');
+});
+
+test('pause after the first samples stops a scheduled range retry until explicit resume', async () => {
+  const p = await pacedPlayer();
+  let packets;
+  answerRange(p,new ReadableStream({start(controller) { packets=controller; }}));
+  packets.enqueue(new Uint8Array(16384));
+  await settle();
+  p.metadata();
+  p.playing();
+  packets.error(new TypeError('connection interrupted'));
+  await settle();
+  p.tap();
+  p.tick(30000);
+  assert.equal(p.audio.paused,true);
+  assert.equal(p.downloads.length,1);
+  p.tap();
+  assert.equal(p.downloads.length,2);
+  assert.match(p.downloads[1].options.headers.Range,/^bytes=16384-/);
+});
+
+test('missing, wrong, short or stalled ranges recover natively and ignore stale responses', async () => {
+  for (const outcome of ['unsupported','invalid','partial','timeout','error']) {
+    const p = await pacedPlayer();
+    if (outcome==='unsupported') p.downloads[0].finish(200);
+    if (outcome==='invalid') answerRange(p,null,'bytes 0-199/200');
+    if (outcome==='partial') answerRange(p,new Uint8Array(128));
+    if (outcome==='timeout') { p.tick(8000); answerRange(p); }
+    if (outcome==='error') p.fail();
+    await settle();
+    assert.equal(p.downloads[0].options.signal.aborted,true,outcome);
+    assert.deepEqual(p.requests.map(r=>r.src),['blob:local/true-nature',lite],outcome);
+    p.metadata();
+    p.playing();
+    assert.equal(p.busy(),false);
+    assert.equal(p.error.textContent,'');
+  }
+});
+
+test('backward seek after downloading the outro keeps the same paced decoder',async()=>{
+  const p=await pacedPlayer();
+  answerRange(p);
+  await settle();
+  p.metadata();
+  p.playing();
+  p.seek.value='274';
+  fire(p.seek,'input');
+  fire(p.seek,'change');
+  const start=t=>307+(Math.floor(t/.024)-12)*240;
+  p.audio.buffered={length:1,start:()=>273.7,end:()=>276.64};
+  answerRange(p,null,null,start(274));
+  await settle();
+  assert.equal(p.decoder.source.readyState,'ended');
+  assert.equal(p.decoder.complete,true);
+  p.seek.value='57';
+  fire(p.seek,'input');
+  fire(p.seek,'change');
+  await settle();
+  assert.equal(p.audio.src,'blob:local/true-nature');
+  assert.ok(p.downloads.at(-1).options.headers.Range.startsWith('bytes='+start(57)+'-'));
+  assert.deepEqual(p.revoked,[]);
+  assert.equal(p.audio.currentTime,57);
 });

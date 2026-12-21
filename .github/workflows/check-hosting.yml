@@ -34,20 +34,21 @@ jobs:
                           with urllib.request.urlopen(req, timeout=30) as part:
                               assert part.status == 206 and part.read() == path.read_bytes()[4096:8192]
                       if path.suffix == '.webp': assert kind == 'image/webp', kind
+                      if path.suffix == '.avif': assert kind in ('image/avif', 'application/octet-stream'), kind
                       if path.suffix == '.svg': assert kind == 'image/svg+xml', kind
                       return path.stat().st_size
                   except Exception as error:
                       print(path, error, flush=True)
                       if attempt == 3: raise
                       time.sleep(5 * (attempt + 1))
-          # Validate both streams and every independent recovery print.
+          # Validate all four streams and every independent recovery print.
           import re
           revision = re.search(r"const filmRoot = 'music-video/assets/film/([0-9a-f]{12})/';", Path('player.js').read_text())[1]
           files = sorted(p for p in Path('assets').iterdir() if p.is_file())
           files += sorted(p for p in (Path('assets/film') / revision).rglob('*') if p.is_file())
           with ThreadPoolExecutor(max_workers=5) as pool:
               sizes = list(pool.map(check, files))
-          assert len(sizes) == 189
+          assert len(sizes) == 372
           print('Verified', len(sizes), 'files,', sum(sizes), 'bytes, including MP3 range requests')
           print('Verified player.js,', check(Path('player.js')), 'bytes')
           PY

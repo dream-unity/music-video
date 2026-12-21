@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check player syntax and test both streams
+      - name: Check player syntax and test all four streams
         run: |
           node --check player.js
           node --test tests/*.test.cjs

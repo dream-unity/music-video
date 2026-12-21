@@ -348,8 +348,8 @@ struct Plate {
  }
  void pod(double t){
   if(t<10){
-   breach(t-1.35,1127,331,.302,-1);
-   breach(t-2.21,1077,338,.237,-1);
+   breach(t-.76,1127,331,.392,-1);
+   breach(t-1.89,1077,338,.318,-1);
    breach(t-3.42,1003,351,.302,-1);
   }else{
    breach(t-249.12,1008,389,.52,-1);
@@ -1145,130 +1145,8 @@ struct Plate {
    }
   }
  }
- // Knapping on the raised bank. The first figure crouches, strikes the
- // core, then follows a fresh flake from the ground up into the light.
- void knapper(double t){
-  double raise=S(216.9,219.32,t),gaze=S(217.19,218.9,t);
-  double pound=.5+.5*cos((t-215.25)*tau/1.35);
-  double hit=pound*pound*W(213.45,214.56,216.68,217.53,t);
-  push({997,375},.765,0,-1);
-  shade(10,1,85,6,.52);
-  V hip={-21,-35-23*raise},neck=hip+arc(-.83-.39*raise+.125*hit+.016*sin(4*t),61);
-  Col mid=0x704834,light=0xbb875a,dark=0x382c25;
-  for(int i:{-1,1}){
-   V heel={-4.+i*15,-5.+i};
-   V kneePt=knee(hip,heel,38,39,-1);
-   V calf=lerp(kneePt,heel,.36)+V{-4,0};
-   V toe=heel+V{17,1};
-   skin({{hip,13},{lerp(hip,kneePt,.32),14},{kneePt,8},{calf,7.9},{heel,4.1},{toe,3}},i<0?dark:mid,light,dark,.91,.58);
-   dot(kneePt,7.5,8,i<0?dark:mid);
-   bow(heel+V{-2,3},heel+V{6,5},toe+V{3,3},walnut,2.);
-  }
-  V shoulder=lerp(hip,neck,.81);
-  V tool={52,-23},flake=lerp(tool,shoulder+V{56,-16},raise);
-  auto arm=[&](V wrist,bool near){
-   V elbow=knee(shoulder,wrist,34,34,1);
-   V u=(wrist-elbow).unit();
-   skin({{shoulder,9},{lerp(shoulder,elbow,.5),8},{elbow,5.6},{lerp(elbow,wrist,.34),6.1},{wrist,3.8},
-         {wrist+u*7.,4.9}},near?mid:dark,light,dark,1.1,.55);
-   for(int i=0;i<4;i++){
-    V d=wrist+u*(4.+2*i);
-    bow(d,d+u.perp()*6,d+u.perp()*8+u*2,near?mid:dark,2);
-   }
-  };
-  V hammer=lerp(shoulder+V{43,-9},tool+V{0,-13},hit);
-  hammer=lerp(hammer,hip+V{48,2},raise);
-  arm(hammer,false);dot(hammer+V{7,5},9,7,0x514c43,1,.39);
-  line(hammer+V{5,-1},hammer+V{11,1},straw,1.55);
-  V loin=hip+V{-1,-12};
-  skin({{hip,14},{loin,16},{lerp(loin,shoulder,.48),15},{shoulder,19},{neck,9}},mid,light,dark,.93,.4);
-  push(hip,1,.16*sin(t*2));M({-17,-7});L({15,-17});L({33,-12});
-  L({25,3});L({10,10});L({-4,7});L({-24,12});close();
-  grad({-18,-9},{8,12},0xa38355,0x695134,dark,1,.81);coat({2,-2},20,9,79,.83,.6);pop();
-  push(neck,1,.63-.58*gaze+.045*sin(t*3.51)+.12*hit);
-  M({-9,0});C({-15,-14},{-3,-27},{11,-22});L({16,-18});L({17,-13});
-  L({22,-9});L({21,-7});L({24,-4});L({21,3});Q({21,3},{14,9},{-3,2});close();
-  grad({12,-21},{9,3},dark,mid,light,1,.96);
-  dot({-1,-15},14,11,dark);dot({-8,-8},7,10,dark);
-  bow({7,-17},{14,-18},{17,-14},dark,3);eye({14,-12},1.44);
-  line({17,-3},{23,-2},walnut,1.2);dot({5,-7},2.9,4,light);
-  coat({-2,-16},12,9,64,.69,.18);pop();
-  for(int i=0;i<18;i++){
-   double r=hash(i+40);
-   dot({29.+r*50,-2.-hash(i+90)*5},1.45+r*5,1+r*2,i%2?walnut:0x807258,.85,r*2.);
-  }
-  M({39,-1});L({42,-16});L({57,-21});L({69,-13});L({65,-3});close();
-  grad({43,-20},{54,-1},straw,0x726353,dark);
-  for(double stamp:{215.25,216.6})if(t>=stamp&&t<=stamp+.55)for(int i=0;i<16;i++){
-   double u=(t-stamp)/.55;
-   V p={54+57*u*(hash(15+i)*2-1),-22+17*u*u-90*u*(1-u)*hash(38+i)};
-   dot(p,1.2,.75,i%2?chalk:walnut,(1-u),i+u*6.1);
-  }
-  arm(flake,true);
-  push(flake,1,-.99*raise);
-  M({3,-7});L({12,-4});L({16,2});L({5,1});close();grad({6,-9},{12,2},chalk,0xc7af88,burnt);
-  shade(5,-6,17,18,.75*W(218.5,219.5,219.68,220.46,t),chalk);pop();
-  pop();
- }
- void walker(double t,double d,int who,double look){
-  bool child=who==1,leader=who==0,carrier=who==2;
-  const double stride=child?105:116;
-  double phase=tau*d/stride,lean=.12+.035*sin(phase)+(carrier?.096:0);
-  V hip={0,-87+2.17*cos(phase*2-.15)},shoulder=hip+arc(-pi*.5+lean,54),neck=shoulder+V{3,-7};
-  Col sun=0xbb8d5c,umber=who==3?0x665541:0x4b3728,night=0x302920;
-  shade(3,1,56,5.1,.39);shade(-37,3,71,4,.26);
-  auto leg=[&](int side){
-   Step f=step(d,stride,side*.5,16,.6);
-   V b={f.x-4,f.y-6-1.6*side},k=knee(hip,b,44,43,-1);
-   V calf=lerp(k,b,.4)+V{-2,0};
-   skin({{hip,12},{lerp(hip,k,.24),10.5},{lerp(hip,k,.55),8.5},{k,6.3},{calf,6.7},{lerp(k,b,.78),3.6},{b,3.5}},side?night:umber,side?umber:sun,night,.96,.33);
-   push(b,1,f.roll*1.34);M({-4,5});Q({-4,5},{-6,-3},{2,-3});L({14,2});Q({14,2},{19,3},{17,5.5});close();fill(side?night:umber);
-   line({6,0},{15,2.7},sun,.9,.7);pop();shade(b.x+4,0,16,2,.52*(1-f.lift));
-  };
-  auto arm=[&](int side){
-   double swing=-.43*cos(phase+side*pi+.31);
-   V b=shoulder+arc(1.69-swing,31),c=b+arc(1.21-swing,28);
-   if(leader&&side==0){
-    Step staff=step(d,stride,.47,21,.54);
-    V base={39+staff.x,staff.y};c=base+V{-6-staff.x*.75,-101+.34*staff.lift};
-    b=knee(shoulder,c,31,29,1);
-    V tip=base+(c-base)*1.84;
-    line(base,tip,night,2.8);line(base+V{1,0},tip+V{.91,0},sun,.89);
-    line(tip,tip+V{3,-9},umber,1.87);
-   }else if(child&&side==1){
-    c=lerp(c,shoulder+V{47,-29},look);b=knee(shoulder,c,31,29,1);
-   }
-   skin({{shoulder,7.1},{lerp(shoulder,b,.29),7.2},{b,4.35},{lerp(b,c,.34),4.8},{c,3.2}},side?night:umber,side?umber:sun,night,.82,.27);
-   V u=(c-b).unit();
-   dot(c+u*3.6,6,3.8,side?night:umber,1,std::atan2(u.y,u.x));
-   if(child&&side==1)line(c+u*3,c+u*6+V{6,-5}*look,night,1.98);
-  };
-  leg(1);arm(1);leg(0);
-  skin({{hip+V{0,7},13.8},{hip+V{1,-12},12},{lerp(hip,shoulder,.67),16},{shoulder,14},{neck,7.3},{neck+V{4,-11},6}},umber,sun,night,.95,.62);
-  // Hide drapes and the child's sling pull away slightly with each step.
-  push(hip,1,.11*sin(phase));
-  double tail=-22-3*cos(t*3);
-  M({-11,-17});L({14,-10});L({16,16});L({-5,20});L({-12,17});L({tail,23});close();grad({-18,-11},{12,19},sun,umber,night,1,.83);
-  coat({-4,1},11,12,36,.7);pop();
-  push(neck+V{5,-10},child?1.18:1,.08+.077*cos(phase)-.36*look);
-  M({-7,8});C({-15,2},{-13,-14},{0,-14});Q({0,-14},{11,-14},{11,-2});L({14,3});L({11,4});L({9,10});L({1,11});close();
-  grad({-2,-11},{9,8},night,umber,sun,.99,.85);
-  dot({-3,-5},11,9,night);dot({-8,2},5,6,night);
-  bow({6,-3},{9,-5},{11,-3},night,1.4);dot({8,-1},1,1,night);
-  if(leader){M({1,6});L({10,6});L({7,16});close();fill(night);}
-  pop();
-  if(carrier){
-   push(shoulder,1,.071*sin(phase));
-   dot({-18,13},12,21,umber,1,.12);
-   dot({-19,-6},8.8,10,night);
-   skin({{{-23,6},6},{{-7,1},4},{{3,5},3}},umber,sun,night,.67,.21);
-   M({-31,5});Q({-31,5},{-16,16},{7,20});L({1,40});Q({1,40},{-31,36},{-31,5});close();
-   grad({-29,12},{4,28},sun,umber,night);pop();
-  }
-  arm(0);
- }
  // Wattle ribs are raised, then thatch is laid in courses from the
- // eaves upwards, on the land left behind as the group moves inland.
+ // eaves upwards, on the land left behind by the flood.
  void settlement(double t){
   for(int k:{2,1,0}){
    double q=t-231.08-(k==1?4.32:1.1*k);
@@ -1336,16 +1214,6 @@ struct Plate {
    }
   }
  }
- void crossing(double t){
-  for(int i:{3,2,1,0}){
-   double q=t-217.7,s=(i==3?.442:i==2?.543:i==1?.392:.62);
-   double travel=18.5*q+17*S(220,229,t)-26*S(230,235,t)+2*sin(t+i);
-   double look=W(224+i*.45,226+i*.49,228+i*.49,231+i*.52,t);
-   double x=1235+(i==3?207:i==2?160:i==1?89:0)-travel+14*std::sin(.37*t+1.4*i);
-   double y=i==3?354:i==2?362:i==1?368:370;
-   push({x,y},s,0,-1);walker(t,(1465-x)/s+21*i,i,look);pop();
-  }
- }
 };
 inline void draw(cairo_t*g,double t){
  if((t>5.8&&t<52)||(t>243&&t<248)||t>256)return;
@@ -1363,7 +1231,7 @@ inline void draw(cairo_t*g,double t){
   cairo_pattern_add_color_stop_rgba(mask,1,1,1,1,op);
   cairo_mask(g,mask);cairo_pattern_destroy(mask);
  };
- layer(.88*W(.16,.83,4.3,5.7,t)+W(248,248.5,254.7,256,t),-1,[&]{p.pod(t);});
+ layer(.88*W(-.27,.44,4.3,5.7,t)+W(248,248.5,254.7,256,t),-1,[&]{p.pod(t);});
  layer(W(52,54.42,58,61.8,t),-1,[&]{p.plankton(t);});
  layer(W(53.55,56.4,75.86,78.4,t),0,[&]{p.depths(t);});
  layer(W(54.15,56.35,61.3,64.2,t),-1,[&]{p.radiodont(t,1);p.radiodont(t,0);});
@@ -1376,8 +1244,6 @@ inline void draw(cairo_t*g,double t){
  layer(W(169,172.5,188.2,191.2,t),4,[&]{p.ice(t);});
  layer(W(190,192.2,202.1,205,t),5,[&]{p.floodplain(t);});
  layer(W(231,232.1,238.1,242.6,t),-1,[&]{p.settlement(t);});
- layer(W(213.6,215.2,219.62,221.24,t),3,[&]{p.knapper(t);});
- layer(W(217.7,220,235,237,t),-1,[&]{p.crossing(t);});
  cairo_restore(g);
 }
 }

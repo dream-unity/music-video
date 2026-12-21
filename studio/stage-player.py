@@ -18,6 +18,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 FPS = 30
@@ -28,12 +29,30 @@ GOP = 2 * FPS
 # cut network round trips while retaining precise two-second seek points.
 STARTS = [0] + list(range(GOP, FRAMES, 3 * GOP))
 BOUNDARIES = list(zip(STARTS, STARTS[1:] + [FRAMES]))
-# Both encodes preserve the 121:45 composition. The lower bandwidth variant
-# fits a Level 4.0 decoder by storing non-square samples, like anamorphic film.
-# width, height, sample aspect ratio, AVC level, kbps, peak, buffer, encoder threads
+
+
+class Variant(NamedTuple):
+    width: int
+    height: int
+    sar: str
+    level: str
+    fps: int
+    rate: int  # kbps
+    peak: int  # VBV maxrate in kbps
+    buffer: int  # kbits
+    threads: int
+    opening_rate: int
+    opening_weight: float
+
+
+# Put the lowest bandwidth rendition first for HLS clients without an
+# initial throughput estimate. All four display the same 121:45 canvas.
+# The three 1920-wide encodes use non-square samples to fit AVC Level 4.0.
 VARIANTS = {
-    'wide': (2904, 1080, '1/1', '5.0', 5200, 6600, 8800, 5),
-    'small': (1920, 1080, '121/80', '4.0', 2700, 3200, 4100, 3),
+    'lean': Variant(1920, 1080, '121/80', '4.0', 15, 295, 308, 390, 2, 205, 0.78),
+    'flow': Variant(1920, 1080, '121/80', '4.0', 15, 900, 1000, 1250, 2, 610, 0.78),
+    'small': Variant(1920, 1080, '121/80', '4.0', 30, 2700, 3200, 4100, 3, 1510, 0.62),
+    'wide': Variant(2904, 1080, '1/1', '5.0', 30, 5200, 6600, 8800, 5, 3900, 0.49),
 }
 
 
@@ -47,6 +66,13 @@ def probe(path, fields, data=None):
     return json.loads(subprocess.check_output(command, input=data))
 
 
+def check_avif(path):
+    data = path.read_bytes()
+    ispe = data.find(b'ispe')
+    verify(data[4:12] == b'ftypavif' and ispe > 0 and
+           struct.unpack_from('>II', data, ispe+8) == (2904, 1080), f'Invalid AVIF dimensions in {path.name}')
+
+
 def check_master(path):
     info = probe(path, 'stream=codec_type,nb_frames,start_time,duration,avg_frame_rate,width,height,time_base')
     videos = [i for i in info['streams'] if i['codec_type'] == 'video']
@@ -58,7 +84,9 @@ def check_master(path):
     verify(video['time_base'] == f'1/{CLOCK}' and abs(float(video['duration']) - FRAMES / FPS) < 1 / CLOCK,
            'Incorrect master clock or duration')
     verify(float(video['start_time']) == 0, 'Video must start at zero')
-    for version in ['true-nature.mp3', 'true-nature-stream.mp3']:
+    for poster in ['coast-hd.avif', 'coast-economy.avif']:
+        check_avif(ROOT / 'assets' / poster)
+    for version in ['true-nature.mp3', 'true-nature-stream.mp3', 'true-nature-lite.mp3']:
         song = ROOT / 'assets' / version
         seconds = float(probe(song, 'format=duration')['format']['duration'])
         verify(abs(seconds - FRAMES / FPS) < 1 / FPS, f'Song length mismatch in {song.name}')
@@ -112,7 +140,15 @@ def package_fragments(raw, out):
 
 
 def encode(master, root, name):
-    width, height, sar, level, rate, peak, buffer, threads = VARIANTS[name]
+    variant = VARIANTS[name]
+    width, height, sar, level, fps = variant[:5]
+    # BOUNDARIES and the sidx checks remain in 30 fps master units. Only
+    # the packet counts, sample durations and encoder zones are per tier.
+    stride = FPS // fps
+    verify(FPS % fps == 0 and CLOCK % fps == 0 and FRAMES % stride == 0 and GOP % stride == 0,
+           f'Unaligned frame rate for {name}')
+    gop = GOP // stride
+    frames = FRAMES // stride
     out = root / name
     out.mkdir()
     raw = out / 'parts'
@@ -121,17 +157,25 @@ def encode(master, root, name):
     # fewer bits for the soft opening dissolve and ramp up across the
     # first four requests, maintaining the 1080 lines and every frame.
     # After the opener the panoramic track always uses full-rate settings.
-    startup = (['-x264-params', 'zones=0,59,b=0.34/60,239,b=0.37/240,419,b=0.47/420,599,b=0.77']
-               if name == 'small' else [])
+    startup = 'zones=0,59,b=0.34/60,239,b=0.37/240,419,b=0.47/420,599,b=0.77' if name == 'small' else ''
     # The default setsar denominator limit rounds 121:80, skewing the
     # circles during quality changes. Keep the exact display geometry.
+    filters = [f'scale={width}:{height}:flags=lanczos', f'setsar={sar}:max=200']
+    tuning = ''
+    if fps == 15:
+        # Keep frames 0, 2, 4, ... of each closed GOP. One B-frame delay
+        # at 15 fps matches the 30 fps decoder delay of two samples. This
+        # keeps DTS continuous even across a switch between frame rates.
+        filters.insert(0, 'fps=15:round=up')
+        tuning = 'b-pyramid=none:deblock=2,2:aq-mode=2:aq-strength=0.75:psy=0'
     encoder = [
         'ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-threads', '1',
         '-i', str(Path(master).resolve()), '-map', '0:v:0', '-map_metadata', '-1', '-map_chapters', '-1',
         '-an', '-sn', '-dn', '-filter_threads', '1',
-        '-vf', f'scale={width}:{height}:flags=lanczos,setsar={sar}:max=200',
+        '-vf', ','.join(filters),
         '-c:v', 'libx264', '-profile:v', 'high', '-level:v', level, '-pix_fmt', 'yuv420p',
-        '-preset', 'medium', '-threads', str(threads), '-g', str(GOP), '-sc_threshold', '0',
+        '-preset', 'fast' if fps == 15 else 'medium', '-threads', str(variant.threads),
+        '-g', str(gop), '-sc_threshold', '0',
         '-flags', '+cgop', '-fps_mode', 'passthrough',
     ]
     output = [
@@ -140,19 +184,25 @@ def encode(master, root, name):
         '-hls_playlist_type', 'vod', '-hls_flags', 'independent_segments',
         '-hls_segment_filename', '%02d.m4s', 'index.m3u8'
     ]
-    def write(target, bitrate, options):
-        subprocess.run(encoder + ['-b:v', f'{bitrate}k', '-maxrate', f'{peak}k',
-                                  '-bufsize', f'{buffer}k'] + options + output, cwd=target, check=True)
-    write(raw, rate, startup)
+
+    def write(target, bitrate, params, opener=False):
+        options = ['-b:v', f'{bitrate}k', '-maxrate', f'{variant.peak}k', '-bufsize', f'{variant.buffer}k']
+        settings = ':'.join(filter(None, (tuning, params)))
+        if settings:
+            options += ['-x264-params', settings]
+        if opener:
+            options += ['-frames:v', str(gop)]
+        subprocess.run(encoder + options + output, cwd=target, check=True)
+
+    write(raw, variant.rate, startup)
     # The opening dissolve sits over an already decoded print. Budget the
-    # first keyframe separately, preserving movement in the first 12 frames.
+    # first keyframe separately, preserving movement in the first 400 ms.
     # Require an identical decoder configuration and identical sample clock.
     with tempfile.TemporaryDirectory() as folder:
         lead = Path(folder)
-        opening_rate, weight = (1510, '0.62') if name == 'small' else (3900, '0.49')
-        zones = f'0,0,b={weight}/1,12,b=1.12/13,59,b=1.1'
-        write(lead, opening_rate, ['-x264-params', 'ipratio=1.0:fast-pskip=0:zones=' + zones,
-                                   '-frames:v', str(GOP)])
+        early = 12 // stride
+        zones = f'0,0,b={variant.opening_weight}/1,{early},b=1.12/{early+1},{gop-1},b=1.1'
+        write(lead, variant.opening_rate, 'ipratio=1.0:fast-pskip=0:zones=' + zones, opener=True)
         base = (raw / 'init.mp4').read_bytes()
         intro = bytearray((lead / 'init.mp4').read_bytes())
         # The last field of the btrt box describes average bitrate only.
@@ -189,10 +239,12 @@ def encode(master, root, name):
            f'{name} presentation geometry mismatch')
     verify(float(stream['start_time']) == 0 and stream['time_base'] == f'1/{CLOCK}', 'Incorrect movie clock')
     packets = details['packets']
-    ticks = CLOCK // FPS
-    verify(len(packets) == FRAMES, 'Incorrect frame count')
-    for first in range(0, FRAMES, GOP):
-        end = min(first + GOP, FRAMES)
+    ticks = CLOCK // fps
+    verify(len(packets) == frames, f'{name} incorrect frame count')
+    verify(packets[0]['dts'] == -2 * CLOCK // FPS, f'{name} incompatible decoder delay')
+    verify(all(p['duration'] == ticks for p in packets), f'{name} incorrect frame duration')
+    for first in range(0, frames, gop):
+        end = min(first + gop, frames)
         group = packets[first:end]
         verify('K' in group[0]['flags'] and group[0]['pts'] == first * ticks, 'Missing leading keyframe')
         verify(sorted(p['pts'] for p in group) == list(range(first * ticks, end * ticks, ticks)),
@@ -205,9 +257,10 @@ def encode(master, root, name):
     avgbps = math.ceil((len(film) - len(header)) * 8 * FPS / FRAMES)
     codec = 'avc1.6400' + format(stream['level'], '02x')
     entry = (f'#EXT-X-STREAM-INF:BANDWIDTH={maxbps},AVERAGE-BANDWIDTH={avgbps},'
-             f'RESOLUTION={width}x{height},FRAME-RATE={FPS:.3f},CODECS="{codec}"\n'
+             f'RESOLUTION={width}x{height},FRAME-RATE={fps:.3f},CODECS="{codec}"\n'
              f'{name}/index.m3u8?v=2\n')
-    print(f'{name}: {len(entries)} shards, {len(packets)} frames, {len(film)} bytes, {avgbps} bps', flush=True)
+    print(f'{name}: {len(entries)} shards, {len(packets)} frames, {len(film)} bytes, '
+          f'{avgbps} bps average, {maxbps} bps peak', flush=True)
     return name, base64.b64encode(header).decode('ascii'), entry
 
 
@@ -232,7 +285,8 @@ def extended_smoke_check(module):
     dropped:settled.droppedVideoFrames-baseline.droppedVideoFrames,
     maxDriftMs:Math.round(1000*Math.max(...errors))
   };
-  if(interval.frames<30 || interval.maxDriftMs>175) throw Error(JSON.stringify(interval));
+  // Allow 10% scheduling slack at the slowest tier (15 fps for 2 seconds).
+  if(interval.frames-interval.dropped<27 || interval.maxDriftMs>175) throw Error(JSON.stringify(interval));
     """
     marker2 = 'return {width:innerWidth,firstAudio,'
     verify(source.count(marker2) == 1, 'Smoke-test reporting changed')
@@ -241,8 +295,23 @@ def extended_smoke_check(module):
     (module / 'check-playback.mjs').write_text(source)
 
 
+def compact_still(source, target):
+    """Produce the same cue in AVIF for connections too slow for a video tier."""
+    # Retry only unusually detailed frames, always from the original WebP.
+    for crf in range(51, 64, 2):
+        subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-nostdin', '-y', '-threads', '1',
+                        '-i', str(source), '-map', '0:v:0', '-filter_threads', '1',
+                        '-c:v', 'libaom-av1', '-crf', str(crf), '-b:v', '0', '-pix_fmt', 'yuv420p',
+                        '-still-picture', '1', '-row-mt', '1', '-threads', '2', '-cpu-used', '6',
+                        '-frames:v', '1', str(target)], check=True)
+        if target.stat().st_size <= 90_000:
+            check_avif(target)
+            return
+    raise ValueError(f'AVIF cue {target.name} exceeds 90 kB')
+
+
 def sequence(master, film, player):
-    """One independent print per lyric or interlude, only for failed video."""
+    """One full-resolution print per lyric or interlude in two formats."""
     interludes = json.loads(re.search(r'const interludes = (\[.*?\]);', player)[1])
     score = ROOT / 'studio/timings/lyrics.tsv'
     onsets = sorted(interludes + [float(line.split('\t')[1]) for line in score.read_text().splitlines()])
@@ -255,6 +324,8 @@ def sequence(master, film, player):
     verify(len(set(frames)) == len(frames) and frames == sorted(frames), 'Invalid print timing')
     directory = film / 'frames'
     directory.mkdir()
+    stills = film / 'stills'
+    stills.mkdir()
     select = 'select=' + '+'.join(f'eq(n\\,{n})' for n in frames)
     subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-nostdin', '-threads', '1',
                     '-i', str(master), '-map', '0:v:0', '-filter_threads', '1',
@@ -266,25 +337,23 @@ def sequence(master, film, player):
         data = path.read_bytes()
         vp8 = data.find(b'VP8 ')
         verify(0 < vp8 and struct.unpack_from('<HH', data, vp8+14) == (2904, 1080), 'Bad cue print')
-        path.rename(directory / f'{round(t*100)}.webp')
-    print(f'Prepared {len(onsets)} alternate cue prints', flush=True)
+        cue = str(round(t*100))
+        webp = path.rename(directory / f'{cue}.webp')
+        compact_still(webp, stills / f'{cue}.avif')
+    print(f'Prepared {len(onsets)} alternate cue prints in WebP and AVIF', flush=True)
 
 
-def make_stage(master, destination):
+def prepare_film(master, film, jobs=3):
+    """Encode a standalone film tree and return its revision and MSE headers."""
+    film.mkdir(parents=True, exist_ok=True)
+    verify(not any(film.iterdir()), f'Output must be empty: {film}')
     player = (ROOT / 'player.js').read_text()
-    reference = re.search(r"const filmRoot = 'music-video/assets/film/([0-9a-f]{12})/';", player)
-    verify(reference, 'Expected a revisioned film path in player.js')
-    old = reference[1]
-    module = destination / 'music-video'
-    assets = module / 'assets'
-    film = assets / 'film' / 'prepared'
-    film.mkdir(parents=True)
-    for original in (ROOT / 'assets').iterdir():
-        if original.is_file():
-            shutil.copyfile(original, assets / original.name)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        # Start the expensive full-rate tiers first on smaller machines.
+        # Preserve the HLS ordering independently of job completion order.
         backup = pool.submit(sequence, master, film, player)
-        variants = list(pool.map(lambda name: encode(master, film, name), VARIANTS))
+        tasks = {name: pool.submit(encode, master, film, name) for name in reversed(VARIANTS)}
+        variants = [tasks[name].result() for name in VARIANTS]
         backup.result()
     headers = {name: raw for name, raw, _ in variants}
     adaptive = '#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n'
@@ -294,7 +363,42 @@ def make_stage(master, destination):
         if file.is_file():
             fingerprint.update(file.relative_to(film).as_posix().encode())
             fingerprint.update(file.read_bytes())
-    revision = fingerprint.hexdigest()[:12]
+    return fingerprint.hexdigest()[:12], headers
+
+
+def seek_offsets(film):
+    """Map each independent keyframe to its sidx box for short range seeks."""
+    offsets = {}
+    for name in ('lean', 'flow'):
+        table = []
+        for i, (first, last) in enumerate(BOUNDARIES):
+            data = (film / name / f'{i:02d}.m4s').read_bytes()
+            position, indices = 0, []
+            while position < len(data):
+                size, atom = struct.unpack_from('>I4s', data, position)
+                verify(8 <= size <= len(data) - position, f'Corrupt {name} MP4 box')
+                if atom == b'sidx':
+                    indices.append(position)
+                position += size
+            verify(len(indices) == math.ceil((last-first) / GOP), f'Incomplete seek table {name}/{i}')
+            table.append(indices[1:])
+        offsets[name] = table
+    return json.dumps(offsets, separators=(',', ':'))
+
+
+def make_stage(master, destination, jobs=3):
+    player = (ROOT / 'player.js').read_text()
+    reference = re.search(r"const filmRoot = 'music-video/assets/film/([0-9a-f]{12})/';", player)
+    verify(reference, 'Expected a revisioned film path in player.js')
+    old = reference[1]
+    module = destination / 'music-video'
+    assets = module / 'assets'
+    film = assets / 'film' / 'prepared'
+    assets.mkdir(parents=True)
+    for original in (ROOT / 'assets').iterdir():
+        if original.is_file():
+            shutil.copyfile(original, assets / original.name)
+    revision, headers = prepare_film(master, film, jobs)
     # A byte-identical rebuild is valid. The stage has its own empty film directory.
     film.rename(film.with_name(revision))
     # Derive the staged player and its tests from local, unchanged sources.
@@ -302,6 +406,9 @@ def make_stage(master, destination):
     updated, count = re.subn(r'const headers = \{[^\n]+\};',
                              'const headers = ' + json.dumps(headers, separators=(',', ':')) + ';', updated)
     verify(count == 1, 'Player headers have changed')
+    updated, count = re.subn(r'const seekOffsets = \{[^\n]+\};',
+                             'const seekOffsets = ' + seek_offsets(film.with_name(revision)) + ';', updated)
+    verify(count == 1, 'Missing short seek table')
     compact_size = (film.with_name(revision) / 'small' / '00.m4s').stat().st_size
     updated, count = re.subn(r'const openingBytes=\d+;', f'const openingBytes={compact_size};', updated)
     verify(count == 1, 'Missing compact opener length')
@@ -320,7 +427,10 @@ def make_stage(master, destination):
 <script defer src="/music-video/player.js"></script></head>
 <body><main id="view-journey"><div id="homepage-feature"></div></main></body></html>''')
     files = [f for f in assets.rglob('*') if f.is_file()]
-    verify(len(files) == 189, 'Unexpected staged asset count')
+    # 11 shared assets, one adaptive playlist, 80 pairs of cue prints,
+    # plus a playlist, two init sections and 47 segments per rendition.
+    expected = 11 + 1 + 2 * 80 + len(VARIANTS) * (3 + len(BOUNDARIES))
+    verify(len(files) == expected, f'Expected {expected} staged assets, found {len(files)}')
     print(f'Staged {revision} with {len(files)} assets in {destination}', flush=True)
     return module
 
@@ -328,6 +438,8 @@ def make_stage(master, destination):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('master', type=Path)
+    parser.add_argument('--jobs', type=int, choices=range(1, 6), default=3,
+                        help='Concurrent video and cue encoders (default: 3)')
     parser.add_argument('--keep', action='store_true', help='Keep the isolated temporary copy after tests')
     parser.add_argument('--without-browser', action='store_true', help='Only run packet and Node checks')
     args = parser.parse_args()
@@ -338,7 +450,7 @@ def main():
         parser.error(str(error))
     temporary = Path(tempfile.mkdtemp(prefix='true-nature-review-'))
     try:
-        module = make_stage(master, temporary)
+        module = make_stage(master, temporary, args.jobs)
         tests = sorted((module / 'tests').glob('*.test.cjs'))
         subprocess.run(['node', '--test', *tests], cwd=module, check=True)
         if not args.without_browser:

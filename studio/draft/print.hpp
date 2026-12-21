@@ -132,12 +132,19 @@ cairo_surface_t* proof() {
 }
 // Start on the very same plate as the cover. As a result a first decoded
 // frame can replace the still without the foreground rocks popping in.
+inline double posterOpacity(double t){
+  // The first frame is identical to the poster. The wet plate begins
+  // moving on the very next frame, then eases out of the transition.
+  double left=1-std::clamp(t/.92,0.,1.);
+  return left*left;
+}
 void open(cairo_surface_t *out,double t){
-  if(t>=1.68)return;
+  double opacity=posterOpacity(t);
+  if(opacity<=0)return;
   static auto *sheet=proof();
   auto *cr=cairo_create(out);
   cairo_set_source_surface(cr,sheet,0,0);
-  cairo_paint_with_alpha(cr,1-E(-.01,1.68,t));
+  cairo_paint_with_alpha(cr,opacity);
   cairo_destroy(cr);cairo_surface_flush(out);
 }
 int poster(const char *file) {

@@ -1,9 +1,9 @@
 // When an updated worker claims an open page, that page may still hold the
-// preceding player's URLs. Only bridge these two retired cuts. Never cache
+// preceding player's URLs. Only bridge these three retired cuts. Never cache
 // media or intercept the active film, a different application, or navigation.
 (() => {
-  const active = 'b2fa161b098f';
-  const retired = /^\/music-video\/assets\/film\/(5205d83962ea|9a76a60ea801)\/(adaptive\.m3u8|(?:wide|small)\/(?:index\.m3u8|start\.mp4|init\.mp4|(?:[0-3]\d|4[0-6])\.m4s))$/;
+  const active = 'e01fb26f3e11';
+  const retired = /^\/music-video\/assets\/film\/(b2fa161b098f|5205d83962ea|9a76a60ea801)\/(adaptive\.m3u8|frames\/(?:0|[1-9]\d{0,4})\.webp|(?:wide|small)\/(?:index\.m3u8|start\.mp4|init\.mp4|(?:[0-3]\d|4[0-6])\.m4s))$/;
   const root = '/music-video/assets/film/' + active + '/';
   self.addEventListener('fetch', event => {
     const request=event.request;
@@ -14,9 +14,9 @@
     if(!match)return;
     const [,revision,part]=match;
     url.pathname=root+part;
-    // Native HLS loads its own start.mp4. The immediately previous MSE
-    // player already has byte-identical 1080-line initialisation data.
-    if(revision==='5205d83962ea' || !part.endsWith('.m4s') ||
+    // Native HLS loads its own start.mp4. The two earlier 30 fps players
+    // carry compatible initialisation data for the 1080-line renditions.
+    if(revision!=='9a76a60ea801' || !part.endsWith('.m4s') ||
        request.destination || request.headers.has('range')) {
       event.respondWith(fetch(new Request(url.href,request)));
       return;

@@ -1,7 +1,7 @@
 #pragma once
 #include "world.hpp"
 
-// A frieze in the inner seal. The four head studies share one waterline.
+// A brief evolutionary time-lapse in the inner seal.
 // The relief is cut from the studio's original copperplate. Only the
 // profile, neck and mantle enter the design. Light rakes across its ridges
 // as stone, flame and then moonlight appear on the shore.
@@ -95,58 +95,88 @@ struct Studies {
    cairo_surface_destroy(atlas);
  }
 };
-// Local coordinates centred on the seal. The reliefs are set into two
-// courses. When the tide reaches the second course the inner pair sinks,
-// leaving the oldest and newest at eye level on either side of the stem.
-inline void profiles(cairo_t*c,double t,float water,float sun,float sunY){
- static Studies art;
- float lift=E(210.5,218.88,t),turn=E(234.1,241.5,t),end=E(245.05,249.37,t);
- float lamp=B(t,207.75,209.18,212.41,221.6)*(.83+.11*sn(4.1*t)+.052*sn(9.2*t));
- struct Position {int id;float x,y,s,a;};
- Position pos[]={
-   {0,-62-6*turn,-21-41*lift+44*turn,.50f,B(t,199.1,203.79,245.8,249.35)},
-   {1,61,-24-39*lift+32*turn,.48f,B(t,200.02,204.41,233.85,238.26)},
-   {2,-56,27+42*turn,.43f,B(t,214.6,219.05,232.86,236.72)},
-   {3,54+13*turn,28-49*turn,.49f,B(t,217.9,222.39,245.9,249.35)}
- };
- for(const auto&p:pos){
-   if(p.a<.002)continue;
-   auto& stone=art.study[p.id];
-   float eyeX=p.x<0?1.f:-1.f, y=p.y+39*(1-p.a)+23*end;
-   float x=p.x;
-   const float light=clamp(atan2f(y+7-sunY,abs(x-sun)),-.73f,1.01f);
-   stone.light(p.a,light,lamp,eyeX);
-   cairo_save(c);
-   cairo_rectangle(c,-145,-145,290,145+water);
-   cairo_clip(c);
-   haze(c,x+eyeX*21,y-8,84,82,0xffe5aa,.69*p.a);
-   // Thread the bottom of each relief into the folded headland. It
-   // remains attached as the advancing tide reveals the next layer.
-   if(p.id<2){
-     static auto* crag=loadPNG("stone.png");
-     float opacity=p.a*E(y+44,y+82,water);
-     cairo_save(c);
-     cairo_scale(c,eyeX,1);
-     auto *bank=cairo_pattern_create_linear(63/.37,0,141/.37,0);
-     cairo_pattern_add_color_stop_rgba(bank,0,1,1,1,.83*opacity);
-     cairo_pattern_add_color_stop_rgba(bank,.68,1,1,1,.51*opacity);
-     cairo_pattern_add_color_stop_rgba(bank,1,1,1,1,0);
-     cairo_translate(c,-157,y+39);
-     cairo_scale(c,.37,.44);
-     cairo_set_source_surface(c,crag,0,0);
-     cairo_mask(c,bank);cairo_pattern_destroy(bank);
-     cairo_restore(c);
-     haze(c,x-eyeX*24,water,98,24,0xffdda1,.84*opacity);
+// A single engraved profile advances through four stages. The eye stays
+// registered as a line of reflected firelight travels over the brow,
+// jaw and shoulders. Sampling the two cuts at the same point prevents
+// separate figures or doubled silhouettes anywhere in the sequence.
+struct Sequence {
+ int from,to;
+ float phase,opacity;
+ explicit Sequence(double t){
+   opacity=B(t,212.43,213.09,218.11,218.88);
+   constexpr double turn[]={213.72,215.03,216.34};
+   constexpr double duration=.79;
+   from=to=0;phase=0;
+   for(int i=0;i<3;i++){
+     if(t<turn[i])break;
+     to=i+1;
+     if(t<turn[i]+duration){
+       phase=(t-turn[i])/duration;
+       break;
+     }
+     from=to;
    }
-   cairo_translate(c,x,y);
-   cairo_scale(c,-eyeX*p.s,p.s);
-   // The eye in each study faces the rising centre light.
-   cairo_set_source_surface(c,stone.plate,-134,-112);
-   cairo_pattern_set_filter(cairo_get_source(c),CAIRO_FILTER_BILINEAR);
-   cairo_rectangle(c,-134,-112,Cameo::w,Cameo::h);
-   cairo_fill(c);
-   cairo_restore(c);
  }
+};
+struct Impression {
+ static constexpr int width=320,height=320;
+ static constexpr int eyeX=78,eyeY=118;
+ cairo_surface_t* plate=cairo_image_surface_create(CAIRO_FORMAT_ARGB32,width,height);
+ // The wave follows the grain rather than a straight or rectangular wipe.
+ float delay[width*height];
+ Impression(){
+   for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+     float u=x-eyeX,v=y-eyeY,r=std::hypot(u,v);
+     float grain=sn(u*.083f+v*.21f)*2.7+sn(u*.26f+v*.092f)*1.7+R(93*y+x)*3;
+     delay[y*width+x]=std::clamp((r+grain)/310.f,0.f,.87f);
+   }
+ }
+ void expose(Studies& art,const Sequence& s,float light,float lamp){
+   // These landmarks are measured on the four original plates.
+   constexpr int eye[][2]={{73,116},{77,117},{64,102},{77,101}};
+   for(int id=s.from;id<=s.to;id++)art.study[id].light(1,light,lamp,1);
+   auto sample=[&](int id,int x,int y){
+      int i=x-eyeX+eye[id][0],j=y-eyeY+eye[id][1];
+      if(i<0||j<0||i>=Cameo::w||j>=Cameo::h)return 0u;
+      auto* src=(uint32_t*)cairo_image_surface_get_data(art.study[id].plate);
+      return src[j*Cameo::w+i];
+   };
+   cairo_surface_flush(plate);
+   auto* dst=(uint32_t*)cairo_image_surface_get_data(plate);
+   for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+     int k=y*width+x;
+     unsigned a=sample(s.from,x,y);
+     if(s.from==s.to){dst[k]=a;continue;}
+     float f=E(0,.13f,s.phase-delay[k]);
+     unsigned b=sample(s.to,x,y);
+     float glint=f*(1-f)*4;
+     auto mix=[&](int shift){return ler((a>>shift)&255,(b>>shift)&255,f);};
+     auto c=[&](int shift,float gain){
+       return unsigned(ler(mix(shift),mix(24)*gain,glint*.70f)+.5f);
+     };
+     dst[k]=(unsigned(mix(24)+.5f)<<24)|(c(16,1)<<16)|(c(8,.79)<<8)|c(0,.38);
+   }
+   cairo_surface_mark_dirty(plate);
+ }
+};
+inline void profiles(cairo_t*c,double t,float water,float sun,float sunY){
+ Sequence s(t);
+ if(s.opacity<=0)return;
+ static Studies art;
+ static Impression impression;
+ float lamp=B(t,207.75,209.18,212.41,221.6)*(.83+.11*sn(4.1*t)+.052*sn(9.2*t));
+ float x=38,y=-28;
+ float light=clamp(atan2f(y+7-sunY,abs(x-sun)),-.73f,1.01f);
+ impression.expose(art,s,light,lamp);
+ cairo_save(c);
+ cairo_rectangle(c,-145,-145,290,145+water);cairo_clip(c);
+ haze(c,x-21,y-8,133,112,0xffe5aa,.81*s.opacity);
+ cairo_translate(c,x,y);
+ cairo_scale(c,-.80,.80);
+ cairo_set_source_surface(c,impression.plate,-Impression::eyeX,-Impression::eyeY);
+ cairo_pattern_set_filter(cairo_get_source(c),CAIRO_FILTER_BILINEAR);
+ cairo_paint_with_alpha(c,s.opacity);
+ cairo_restore(c);
 }
 // Half of the surface is reflected sky. Refraction and wave normals
 // sample the actual rock relief above each fragment of water.
@@ -209,8 +239,7 @@ struct Sky {
    sun=43*sn(.41f*t)*E(201.72,194.,t)+6*sn(.41f*t);
    y=water+28-76*B(t,198.76,201.72,202.5,205.62)-61*B(t,207.56,209.32,212.43,215.46)
       -175*E(215.,224.22,t)+27*B(t,224.8,226.4,227.2,232.65)+76*E(241.1,247.28,t);
-   // The last glint registers with the point of contact. Leave the
-   // horizon visible behind the two sleeves after the faces dissolve.
+   // The last glint registers with the point of contact on the horizon.
    float meeting=E(247.28,250.85,t);
    sun=ler(sun,0,meeting);y=ler(y,-1,meeting);
  }

@@ -7,12 +7,14 @@
         <div class="coast-stack">
         <div class="coast-scene">
           <div class="coast-frame">
-            <div class="coast-paper">
+            <picture class="coast-paper">
             <template id="coast-images">
-              <img class="coast-print" loading="lazy" src="music-video/assets/coast-2904.webp?v=4ee2c9563d6a" width="2904" height="1080" alt="Three sketched circles with light shining through the centre on the ocean horizon between a mountain waterfall and a breaking wave" fetchpriority="high" draggable="false">
-              <img class="coast-print" loading="lazy" src="music-video/assets/coast-2904-light.webp?v=042ae5194195" width="2904" height="1080" alt="Three sketched circles with light shining through the centre on the ocean horizon between a mountain waterfall and a breaking wave" fetchpriority="high" draggable="false">
+              <img class="coast-print" loading="lazy" src="music-video/assets/coast-2904.webp?v=4ee2c9563d6a" width="2904" height="1080" alt="Three sketched circles with light shining through the centre on the ocean horizon between a mountain waterfall and a breaking wave" draggable="false">
+              <img class="coast-print" loading="lazy" src="music-video/assets/coast-2904-light.webp?v=042ae5194195" width="2904" height="1080" alt="Three sketched circles with light shining through the centre on the ocean horizon between a mountain waterfall and a breaking wave" draggable="false">
+              ${typeof document === 'undefined' ? '' : `<img src="music-video/assets/coast-hd.avif?v=5c71ef52aa6c" alt="">
+              <img src="music-video/assets/coast-economy.avif?v=47855ac3bead" alt="">`}
             </template>
-            </div>
+            </picture>
           </div>
         </div>
             <!-- controls -->
@@ -24,7 +26,7 @@
   <aside class="site-music" aria-label="True Nature music player">
     <div class="music-player-window">
     <template id="site-song-source">
-      <audio id="site-song" data-src="music-video/assets/true-nature.mp3" data-stream="music-video/assets/true-nature-stream.mp3" preload="metadata" title="True Nature"></audio>
+      <audio id="site-song" data-src="music-video/assets/true-nature.mp3" data-lite="music-video/assets/true-nature-lite.mp3" data-stream="music-video/assets/true-nature-stream.mp3" preload="metadata" title="True Nature"></audio>
       <button class="nature-play" type="button" aria-label="Play True Nature">
         <svg viewBox="0 0 70 70" aria-hidden="true" fill="none" stroke="currentColor">
           <circle cx="35" cy="35" r="32" stroke-width=".65"/>
@@ -97,18 +99,49 @@
 .coast-frame.filming .coast-film { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   .coast-film { transition: opacity .15s linear; }
-  /* A single reflection gathers at the centre of the still while the
-     opening fragment arrives. No zoom, resampling or JS animation loop. */
-  .coast-frame.first-swell:not(.filming) .coast-paper::after {
-    content: ''; position: absolute; pointer-events: none;
-    inset: 27% 41% 23%;
-    background:
-      radial-gradient(ellipse 46% 24% at 50% 21%, #fffefaac, transparent),
-      radial-gradient(ellipse 27% 52% at 50% 68%, #fff7cd73, transparent);
-    opacity: 0;
-    animation: coast-light 2.6s ease-in-out infinite;
-  }
-  @keyframes coast-light { 0%,100% {opacity:0} 38% {opacity:1} }
+}
+/* These two small layers run only over a still, including the instant
+   between Play and the first decoded frame. Move the reflected glints
+   shoreward and let spray drift out from the falls. Each gradient fades
+   completely inside its box. The print itself stays at native scale. */
+.coast-frame.rippling { isolation: isolate; }
+.coast-frame.rippling:not(.filming)::before,
+.coast-frame.rippling:not(.filming) .coast-paper::after {
+  content: ''; position: absolute; z-index: 1; pointer-events: none;
+}
+.coast-frame.rippling:not(.filming)::before {
+  inset: 58% 24% 19% 26%;
+  background:
+    radial-gradient(ellipse 7% 1.3% at 16% 38%, #fffadbbf, transparent),
+    radial-gradient(ellipse 4% 1.6% at 29% 69%, #fff9ddad, transparent),
+    radial-gradient(ellipse 9% 2.1% at 39% 31%, #ffffece0, transparent),
+    radial-gradient(ellipse 4% 1.8% at 48% 45%, #fffef3d9, transparent),
+    radial-gradient(ellipse 7% 1.2% at 57% 25%, #fffcecbb, transparent),
+    radial-gradient(ellipse 5% 1.8% at 61% 60%, #ffffeedd, transparent),
+    radial-gradient(ellipse 8% 1.6% at 77% 45%, #fffae2b0, transparent),
+    radial-gradient(ellipse 4% 1.9% at 89% 72%, #ffffeeb3, transparent),
+    radial-gradient(ellipse 28% 29% at 48% 43%, #ffefb853, transparent);
+  animation: coast-ripples 3.7s ease-in-out -.7s infinite;
+}
+.coast-frame.rippling:not(.filming) .coast-paper::after {
+  inset: 24% 38% 24% 9%;
+  background:
+    radial-gradient(ellipse 14% 19% at 77% 24%, #fffeedb8, transparent),
+    radial-gradient(ellipse 11% 22% at 22% 62%, #fffff4aa, transparent),
+    radial-gradient(ellipse 20% 13% at 36% 68%, #fffdee80, transparent),
+    radial-gradient(ellipse 32% 10% at 49% 73%, #fffdf554, transparent);
+  animation: coast-mist 7.4s ease-in-out -2s infinite alternate;
+}
+@keyframes coast-ripples {
+  0% {opacity: 0; transform: translate3d(-1%, -12%, 0)}
+  36% {opacity: 1}
+  67% {opacity: .52}
+  100% {opacity: 0; transform: translate3d(1.5%, 16%, 0)}
+}
+@keyframes coast-mist {
+  0% {opacity: .24; transform: translate3d(-2%, 3%, 0)}
+  65% {opacity: .97}
+  100% {opacity: .46; transform: translate3d(4%, -4%, 0)}
 }
 .coast-print { display: block; width: 100%; height: 100%; opacity: 0; }
 /* Older offline prints contain painted controls below the horizon. */
@@ -273,49 +306,123 @@ html.nature-open {overflow:hidden}
 
   function mountPrint() {
     const slot = document.getElementById('coast-images');
-    // Reuse the exact preload. A direct practice link and the offline
-    // edition skip that request, so choose a print here instead.
-    const hint = document.getElementById('hero-image');
-    const small = hint
-      ? hint.getAttribute('href') === slot.content.children[1].getAttribute('src')
-      : Boolean(navigator.connection?.saveData);
-    const image = slot.content.children[small ? 1 : 0];
-    const fallback = slot.content.children[small ? 0 : 1].getAttribute('src');
-    const primary = image.getAttribute('src');
-    if (!document.documentElement.classList.contains('opening-practice')) {
-      image.fetchPriority = 'high';
-      image.loading = 'eager';
+    const [full, light, hd, economy] = slot.content.children;
+    // The single-file export already contains the complete WebP locally.
+    if (!hd) {
+      full.loading = 'eager';
+      full.style.opacity = '1';
+      slot.replaceWith(full);
+      return;
     }
+    // Honour a preload already in flight. When there is no estimate, the
+    // initial script and preview give us a sample of the actual connection.
+    const hint = document.getElementById('hero-image');
+    const net = window.navigator?.connection;
+    function slowStart() {
+      if (net?.saveData || /(?:2g|3g)$/.test(net?.effectiveType) ||
+          net?.downlink < 3 || net?.rtt >= 300) return true;
+      const samples = window.performance?.getEntriesByType?.('resource') || [];
+      return samples.some(row => /\/music-video\/(?:player\.js|assets\/coast-preview\.webp)(?:\?|$)/.test(row.name) &&
+        row.transferSize > 6000 && row.responseStart > 0 &&
+        row.responseEnd - row.responseStart > Math.max(150, row.transferSize * 8 / 3000));
+    }
+    const limited = slowStart();
+    const offline = window.navigator?.onLine === false;
+    const small = offline || (hint
+      ? hint.getAttribute('href') === economy.getAttribute('src')
+      : limited);
+    const image = small ? light : full;
+    const primary = image.getAttribute('src');
+    const fallback = light.getAttribute('src');
+    // The browser can skip AVIF without transferring it when its decoder
+    // only supports WebP. Both formats have the same 2904 x 1080 frame.
+    const source = document.createElement('source');
+    source.type = 'image/avif';
+    source.srcset = (small ? economy : hd).getAttribute('src');
+    image.fetchPriority = 'low';
+    if (!document.documentElement.classList.contains('opening-practice')) image.loading = 'eager';
     image.decoding = 'async';
+    const feature = slot.closest('.coast-hero');
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const stillOnly = () => reduced?.matches && !feature.querySelector('.nature-motion-choice input')?.checked;
+    let generation = 0, printed = false, suspended = false, started = 0;
+    // An in-flight upgrade can occupy most of a weak connection at the
+    // first tap. The preview is independent and stays visible throughout.
+    function suspend(event) {
+      if (event.target.id !== 'site-song' || suspended || printed || stillOnly() ||
+          (image.complete && image.naturalWidth)) return;
+      suspended = true;
+      started = performance.now();
+      ++generation;
+      source.remove();
+      image.removeAttribute('src');
+    }
+    function resume(event) {
+      const audio = event.target;
+      if (!suspended || audio.id !== 'site-song') return;
+      // A listener can opt out of motion after tapping Play. In that
+      // case the full print is the presentation for the whole song.
+      if (!audio.paused && !audio.ended && !stillOnly()) {
+        if (performance.now() - started < 12000) return;
+        const film = feature.querySelector('.filming .coast-film');
+        if (!film || film.paused || film.seeking || film.readyState < 3 ||
+            Math.abs(film.currentTime - audio.currentTime) > .5) return;
+        let ahead = 0;
+        for (let i=0; i<film.buffered.length; ++i) {
+          if (film.buffered.start(i) <= film.currentTime) ahead = film.buffered.end(i) - film.currentTime;
+        }
+        if (ahead < 3) return;
+      }
+      suspended = false;
+      image.before(source);
+      image.src = primary;
+    }
+    const events = ['pause','ended','timeupdate'];
+    if (small || limited) {
+      feature.addEventListener('play',suspend,true);
+      for (const type of events) feature.addEventListener(type,resume,true);
+    }
     image.addEventListener('load', () => {
+      if (suspended || printed) return;
       // "load" can precede the first drawable frame by several paints on
       // Android. Keep the smaller rendering behind it through async decode.
+      const attempt = ++generation;
       const show=()=>{
+        if (attempt !== generation) return;
+        printed = true;
         image.style.opacity = '1';
         image.parentElement?.classList.add('printed');
+        feature.removeEventListener('play',suspend,true);
+        for (const type of events) feature.removeEventListener(type,resume,true);
       };
-      if (typeof image.decode === 'function') image.decode().then(show,show);
+      if (typeof image.decode === 'function') image.decode().then(show,()=>{
+        if (attempt === generation) restore();
+      });
       else show();
-    }, {once:true});
-    let retried=false;
+    });
     function restore() {
-      if (image.naturalWidth) return;
-      if (!retried) {
-        retried=true;
-        image.src=fallback;
-      } else {
-        // Preserve the immediate preview through a failed download, then
-        // try the full-size print again once connectivity actually returns.
-        window.addEventListener?.('online',()=>{
-          if (!image.naturalWidth) {
-            retried=false;
-            image.src=primary;
-          }
-        },{once:true});
+      if (printed || suspended) return;
+      ++generation;
+      // Network and decode errors on a supported source do not cause
+      // <picture> to choose a different format automatically.
+      if (source.parentElement && image.currentSrc !== image.src) {
+        source.remove();
+        return;
       }
+      if (image.getAttribute('src') !== fallback) {
+        image.src = fallback;
+        return;
+      }
+      // A failed economy print must not trigger a larger download.
+      window.addEventListener('online',()=>{
+        if (printed || suspended) return;
+        if (!source.parentElement) image.before(source);
+        image.src = primary;
+      },{once:true});
     }
     image.addEventListener('error',restore);
-    slot.replaceWith(image);
+    if (offline) slot.replaceWith(image); // The installed WebP needs no network probe.
+    else slot.replaceWith(source, image);
   }
 
   function mountSong() {
@@ -358,7 +465,25 @@ html.nature-open {overflow:hidden}
       // same host. Give slow links more time without racing a second MP3.
       const navigation = performance.getEntriesByType?.('navigation')?.[0];
       const latency = navigation ? navigation.responseStart - navigation.requestStart : 0;
-      const slow = /(?:2g|3g)$/.test(nav?.connection?.effectiveType);
+      // An Android browser may report "4g" even on very congested Wi-Fi.
+      // Count only recent transfers from this player, excluding cache hits.
+      const connection = nav?.connection;
+      const slow = /(?:2g|3g)$/.test(connection?.effectiveType);
+      const transfer = performance.getEntriesByType?.('resource')?.filter(entry =>
+        entry.transferSize > 0 && entry.encodedBodySize >= 16384 &&
+        entry.responseStart > 0 && entry.responseEnd > entry.responseStart &&
+        performance.now() - entry.responseEnd < 10000 &&
+        /\/music-video\/(?:player\.js|assets\/coast)/.test(entry.name)
+      ).pop();
+      const measured = transfer && transfer.encodedBodySize * .008 / (transfer.responseEnd - transfer.responseStart);
+      const limited = Boolean(audio.dataset.lite && (connection?.saveData || slow ||
+        (connection?.downlink > 0 && connection.downlink <= 2) || (measured && measured <= 2)));
+      const primary = limited ? audio.dataset.lite : audio.dataset.stream;
+      const backup = limited ? audio.dataset.stream : audio.dataset.src;
+      const canDownload = window.fetch && window.AbortController && window.URL?.createObjectURL;
+      const canStream = () => canDownload && window.MediaSource?.isTypeSupported?.('audio/mpeg');
+      let pacing;
+      let paceFirst = limited && canStream();
       // Both encodings use the same origin. Cancelling a valid first
       // response on a cold CDN edge just pays that latency a second time.
       // Explicit failures still switch immediately, without a timer.
@@ -406,6 +531,12 @@ html.nature-open {overflow:hidden}
         heardAt = -Infinity;
         reconnectUntil = 0;
         disarm();
+        if (pacing && (message || !pacing.offset || audio.error || audio.ended)) {
+          resume ??= audio.ended ? 0 : audio.currentTime;
+          cancelPacing();
+          paceFirst = !message && resume === 0;
+          restart = true;
+        }
         if (recovery && !keep) {
           if (recovery.streaming) {
             resume ??= audio.currentTime;
@@ -420,7 +551,7 @@ html.nature-open {overflow:hidden}
         update();
       }
       function connect(reload = false) {
-        const path = localSong || (fallback ? audio.dataset.src : audio.dataset.stream);
+        const path = localSong || (fallback ? backup : primary);
         const change = audio.getAttribute('src') !== path;
         if (!change && !reload && !audio.error) return;
         requestedAt = performance.now();
@@ -436,12 +567,13 @@ html.nature-open {overflow:hidden}
         const hung = !fallback && !audio.readyState && audio.networkState === 2 &&
           !progress && performance.now() - requestedAt >= headerBudget;
         if (!restart && !audio.error && !hung) return false;
+        if (pacing) cancelPacing();
         if (localSong) {
           window.URL.revokeObjectURL(localSong);
           localSong = null;
         }
         resume ??= audio.currentTime;
-        fallback = !restart && audio.getAttribute('src') === audio.dataset.stream;
+        fallback = !restart && audio.getAttribute('src') === primary;
         restart = false;
         return true;
       }
@@ -449,67 +581,216 @@ html.nature-open {overflow:hidden}
         restart = true;
         stop('Playback interrupted. Tap play to retry.');
       }
-      // The compact MP3 has a fixed length. A proxy can return its first
+      // Both MP3 copies have fixed lengths. A proxy can return the first
       // frame and advertise a full song even when most samples are missing.
-      const songBytes = 4427203;
+      const liteBytes = 2767027;
+      const streamBytes = 4427203;
+      function waitFor(signal, target, event, begin) {
+        return new Promise((resolve, reject) => {
+          function finish(e) {
+            target.removeEventListener(event, finish);
+            target.removeEventListener('error', finish);
+            signal.removeEventListener('abort', finish);
+            if (e.type === event) resolve();
+            else reject(new Error('Audio stream closed'));
+          }
+          target.addEventListener(event, finish);
+          target.addEventListener('error', finish);
+          signal.addEventListener('abort', finish);
+          try { begin(); }
+          catch { finish({type:'error'}); }
+        });
+      }
+      async function openStream(task) {
+        const signal = task.controller.signal;
+        const source = new window.MediaSource();
+        localSong = window.URL.createObjectURL(source);
+        task.streaming = true;
+        restart = false;
+        // Keep play() in the original tap, before awaiting network work.
+        await waitFor(signal, source, 'sourceopen', () => wanted ? play() : connect());
+        if (signal.aborted) throw new Error('Stream cancelled');
+        const buffer = source.addSourceBuffer('audio/mpeg');
+        // Both 48 kHz MP3s have the same priming and gapless trim.
+        source.duration = 276.64;
+        buffer.timestampOffset = (task.start || 0) - 1105 / 48000;
+        buffer.appendWindowEnd = source.duration;
+        return {source,buffer};
+      }
+      function cancelPacing() {
+        clearTimeout(pacing.timer);
+        pacing.controller.abort();
+        pacing = null;
+        if (localSong) window.URL.revokeObjectURL(localSong);
+        localSong = null;
+      }
+      // A browser or server without byte-accurate range support can still
+      // stream the same recording natively on this authorised decoder.
+      function useNative() {
+        resume ??= audio.currentTime;
+        cancelPacing();
+        if (wanted) play();
+        else connect();
+      }
+      // When a visible film has also begun loading, let its first frames
+      // catch up to the opening 1.6s of music. A missing or slow video can
+      // never hold up playback beyond this short, cancellable window.
+      async function alignOpening(signal) {
+        const frame = document.querySelector?.('.coast-frame');
+        const pending = () => frame?.dataset?.stream === 'buffering' &&
+          frame.dataset.buffered !== 'ready' && !document.hidden;
+        if (!pending() || !window.MutationObserver) return;
+        await new Promise(resolve => {
+          const observer = new window.MutationObserver(() => { if (!pending()) release(); });
+          const timer = setTimeout(release, 1500);
+          function release() {
+            observer.disconnect();
+            clearTimeout(timer);
+            signal.removeEventListener('abort', release);
+            document.removeEventListener('visibilitychange', release);
+            resolve();
+          }
+          signal.addEventListener('abort', release);
+          document.addEventListener('visibilitychange', release);
+          observer.observe(frame, {attributes:true, attributeFilter:['data-stream','data-buffered']});
+        });
+      }
+      // Limit the audio lead on a weak link. Native preload can otherwise
+      // race the entire track against the first seconds of the picture.
+      async function startPacing(target = 0, media) {
+        // The lite MP3 is CBR. After the tag and Xing header, every 240
+        // bytes encode 1152 samples. Include 12 frames of decoder preroll
+        // for the bit reservoir, then let the decoder seek sample-accurately.
+        const frame = Math.max(0, Math.floor(target / .024) - 12);
+        const offset = frame ? 307 + frame * 240 : 0;
+        if (pacing) {
+          clearTimeout(pacing.timer);
+          pacing.controller.abort();
+        }
+        const task = pacing = {controller:new window.AbortController(), offset, target, start:frame * .024};
+        const signal = task.controller.signal;
+        try {
+          task.media = media || await openStream(task);
+          if (signal.aborted) return;
+          const {source,buffer} = task.media;
+          if (media) {
+            // After a seek near the outro this decoder may have consumed
+            // the last MP3 frame. abort() is illegal on an ended source.
+            // Setting timestampOffset reopens it for a backward jump.
+            if (source.readyState !== 'ended') buffer.abort();
+            buffer.timestampOffset = task.start - 1105 / 48000;
+            buffer.appendWindowEnd = source.duration;
+          }
+          let fetching = false, first = true, retries = 0;
+          task.pump = async () => {
+            if (signal.aborted || fetching || task.offset === liteBytes) return;
+            // A Wi-Fi handover can outlast both short HTTP retries. Spend
+            // the available samples before dropping this decoder.
+            const lead = isOffline() ? .25 : document.hidden ? 20 : 4.5;
+            // A paused seek may load one passage. Retries and prefetches
+            // after a pause wait for the next explicit Play gesture.
+            if (!wanted && (!first || retries)) return;
+            if (!first && bufferedThrough() > audio.currentTime + lead) return;
+            fetching = true;
+            try {
+              task.timer = setTimeout(() => { if (pacing === task) useNative(); }, 15000);
+              const start = task.offset;
+              const end = Math.min(start + (first ? 49152 : 65536),liteBytes);
+              const response = await window.fetch(primary, {
+                mode:'same-origin', redirect:'error', headers:{Range:'bytes=' + start + '-' + (end - 1)},
+                priority:'high', signal
+              });
+              if ([408,500,502,503,504].includes(response.status) && !response.headers?.get('Retry-After')) {
+                throw new TypeError('Temporary failure');
+              }
+              if (response.status !== 206 || !response.body?.getReader || !audioType(response.headers.get('Content-Type')) ||
+                  response.headers.get('Content-Range') !== 'bytes ' + start + '-' + (end - 1) + '/' + liteBytes) {
+                throw new Error('Range unavailable');
+              }
+              const bytes = new Uint8Array(end - start);
+              const reader = response.body.getReader();
+              let size = 0, written = 0;
+              for (;;) {
+                const {done,value} = await reader.read();
+                if (signal.aborted) return;
+                if (done) break;
+                bytes.set(value,size);
+                size += value.byteLength;
+                progress++;
+                if (size - written < 16384 && size < bytes.length) continue;
+                if (wanted && !media && !start && !written) await alignOpening(signal);
+                if (signal.aborted) return;
+                await waitFor(signal, buffer, 'updateend', () => buffer.appendBuffer(bytes.subarray(written,size)));
+                written = size;
+                task.offset = start + written;
+              }
+              if (size !== bytes.length) throw new Error('Short range');
+              clearTimeout(task.timer);
+              first = false;
+              retries = 0;
+              if (end === liteBytes) {
+                source.endOfStream();
+                if (!offset) pacing = null;
+                return;
+              }
+              fetching = false;
+              task.pump();
+            } catch (error) {
+              if (pacing !== task) return;
+              clearTimeout(task.timer);
+              if (isOffline() && bufferedThrough() > audio.currentTime + .25) {
+                fetching = false;
+                return;
+              }
+              // Keep already-decoded audio moving through a brief outage.
+              // Retry at the first unappended byte, including split frames.
+              if (error?.name === 'TypeError' && retries < 2) {
+                task.timer = setTimeout(() => {
+                  fetching = false;
+                  task.pump();
+                }, retries++ ? 1100 : 300);
+              } else useNative();
+            }
+          };
+          task.pump();
+        } catch {
+          if (pacing === task) useNative();
+        }
+      }
       const audioType = type => /^audio\/(?:mpeg|mp3)\b/i.test(type);
       const waitingForCopy = () => recovery && !recovery.streaming;
       // Some networks block byte-range requests for both copies. An
       // ordinary GET can still feed the same authorised audio decoder.
       async function readCopy(response, task) {
+        const songBytes = task.bytes;
         if (!response.body?.getReader) return response.blob();
         const type = response.headers.get('Content-Type');
         const size = Number(response.headers.get('Content-Length'));
-        if (!audioType(type)) throw new Error('Invalid recording');
+        if (!audioType(type)) throw new TypeError('Invalid recording');
         if (size && size !== songBytes) throw new TypeError('Incomplete recording');
         const reader = response.body.getReader(), signal = task.controller.signal;
         const data = new Uint8Array(songBytes);
         let total = 0, written = 0, source, buffer;
-        const progressive = !task.blobOnly && size === songBytes &&
-          window.MediaSource?.isTypeSupported?.('audio/mpeg');
-        const deadline = performance.now() + (progressive ? 330000 : 90000);
-        function waitFor(target, event, begin) {
-          return new Promise((resolve, reject) => {
-            function finish(e) {
-              target.removeEventListener(event, finish);
-              target.removeEventListener('error', finish);
-              signal.removeEventListener('abort', finish);
-              if (e.type === event) resolve();
-              else reject(new Error('Audio stream closed'));
-            }
-            target.addEventListener(event, finish);
-            target.addEventListener('error', finish);
-            signal.addEventListener('abort', finish);
-            begin();
-          });
-        }
+        const progressive = !task.blobOnly && canStream();
+        const deadline = performance.now() + 330000;
         for (;;) {
           const {done, value} = await reader.read();
           if (signal.aborted) throw new Error('Stream cancelled');
           if (done) break;
+          if (total + value.byteLength > songBytes) throw new Error('Invalid recording');
           data.set(value, total);
           total += value.byteLength;
           // Batch small packets. Avoid waking the media pipeline for
           // every network read, and retain useful slow downloads.
-          if (total - written < 65536 && total !== songBytes) continue;
           clearTimeout(task.timer);
           const remaining = Math.min(12500, deadline - performance.now());
           task.timer = setTimeout(() => task.controller.abort(), remaining);
+          if (total - written < (written ? 32768 : 16384) && total !== songBytes) continue;
           if (progressive && (source || total < songBytes)) {
             if (!source) {
-              source = new window.MediaSource();
-              localSong = window.URL.createObjectURL(source);
-              task.streaming = true;
-              restart = false;
-              await waitFor(source, 'sourceopen', () => play());
-              if (signal.aborted) throw new Error('Stream cancelled');
-              buffer = source.addSourceBuffer('audio/mpeg');
-              // Match the native gapless trim on this 48 kHz recording.
-              source.duration = 276.64;
-              buffer.timestampOffset = -1105 / 48000;
-              buffer.appendWindowEnd = source.duration;
+              ({source,buffer} = await openStream(task));
             }
-            await waitFor(buffer, 'updateend', () => buffer.appendBuffer(data.subarray(written,total)));
+            await waitFor(signal, buffer, 'updateend', () => buffer.appendBuffer(data.subarray(written,total)));
           }
           written = total;
         }
@@ -517,24 +798,26 @@ html.nature-open {overflow:hidden}
         if (!source) return new window.Blob([data], {type});
         source.endOfStream();
       }
-      async function downloadSong(retried = false, blobOnly = false) {
+      async function downloadSong(retry = 0, blobOnly = false) {
+        const path = audio.dataset.lite && retry !== 1 ? audio.dataset.lite : audio.dataset.stream;
+        const songBytes = path === audio.dataset.lite ? liteBytes : streamBytes;
         ++attempt;
         disarm();
         restart = true;
         waiting = true;
         const controller = new window.AbortController();
-        const task = recovery = {controller, blobOnly, timer:setTimeout(interrupted, 18000)};
+        const task = recovery = {controller, bytes:songBytes, blobOnly, timer:setTimeout(interrupted, 18000)};
         audio.removeAttribute('src');
         audio.load();
         update();
         try {
-          const response = await window.fetch(audio.dataset.stream, {
+          const response = await window.fetch(path, {
             mode:'same-origin', redirect:'error', cache:'no-store',
             priority:'high', signal:controller.signal
           });
           if (task !== recovery) return;
           const range = response.headers?.get('Content-Range');
-          if ([408,500,502,503,504].includes(response.status) && !response.headers?.get('Retry-After')) {
+          if ([403,404,408,500,502,503,504].includes(response.status) && !response.headers?.get('Retry-After')) {
             throw new TypeError('Temporary failure');
           }
           if (response.status !== 200 &&
@@ -544,7 +827,8 @@ html.nature-open {overflow:hidden}
           const body = await readCopy(response, task);
           if (task !== recovery) return;
           if (!task.streaming) {
-            if (body.size !== songBytes || !audioType(body.type)) throw new Error('Invalid recording');
+            if (!audioType(body.type)) throw new TypeError('Invalid recording');
+            if (body.size !== songBytes) throw new Error('Invalid recording');
             localSong = window.URL.createObjectURL(body);
           }
           clearTimeout(task.timer);
@@ -570,9 +854,9 @@ html.nature-open {overflow:hidden}
           if (!wanted || isOffline()) {
             recovery = null;
             recover();
-          } else if (!retried && (streamed || e?.name === 'TypeError')) {
+          } else if (retry < 2 && ((streamed && !retry) || e?.name === 'TypeError')) {
             // The OS can report Wi-Fi throughout an outage. Space the
-            // final retry apart so one short burst cannot defeat every
+            // last retries apart so one short burst cannot defeat every
             // source. Pause cancels it, and a waveform seek still wins.
             waiting = true;
             update();
@@ -580,12 +864,13 @@ html.nature-open {overflow:hidden}
             task.timer = setTimeout(() => {
               if (!wanted || recovery !== task) return;
               if (performance.now() > retryBy) interrupted();
-              else downloadSong(true, streamed);
-            }, 1000);
+              else downloadSong(retry + 1, blobOnly || (streamed && e?.name !== 'TypeError'));
+            }, retry ? 2000 : 1000);
           } else interrupted();
         }
       }
       function recover() {
+        if (pacing) { useNative(); return; }
         if (recovery?.streaming) {
           // The reader owns the retry and the current playback position.
           recovery.controller.abort();
@@ -609,7 +894,7 @@ html.nature-open {overflow:hidden}
           return;
         }
         if (fallback) {
-          if (window.fetch && window.AbortController && window.URL?.createObjectURL) downloadSong();
+          if (canDownload) downloadSong();
           else interrupted();
           return;
         }
@@ -638,7 +923,7 @@ html.nature-open {overflow:hidden}
         headerCheck = pendingHeader;
         const delay = pendingHeader ?
           Math.max(900, headerBudget - (performance.now() - requestedAt)) :
-          fallback ? 6500 : slow ? 4200 : 2200;
+          fallback ? 6500 : slow || limited ? 4200 : 2200;
         watchdog = setTimeout(() => {
           watchdog = undefined;
           if (token !== attempt || !wanted || document.hidden || audio.ended) return;
@@ -656,6 +941,7 @@ html.nature-open {overflow:hidden}
       }
       function buffering() {
         if (!wanted || waitingForCopy()) return;
+        pacing?.pump?.();
         watchClock();
         if (waiting) return;
         waiting = true;
@@ -688,7 +974,7 @@ html.nature-open {overflow:hidden}
         } catch (e) { failed(e); }
       }
       function prime() {
-        if (wanted || isOffline() || nav?.connection?.saveData || audio.error) return;
+        if (wanted || isOffline() || paceFirst || nav?.connection?.saveData || audio.error) return;
         if (audio.preload !== 'auto') audio.preload = 'auto';
       }
       // A refresh link is allowed to reopen an old, idle page after
@@ -708,17 +994,33 @@ html.nature-open {overflow:hidden}
       });
       toggle.addEventListener('click', () => {
         if (wanted) { stop(); return; }
-        play(retrySource());
+        if (paceFirst) {
+          paceFirst = false;
+          wanted = true;
+          startPacing();
+        } else play(retrySource());
         keepSession();
       });
+      function seekPaced(t) {
+        if (!pacing?.media || Math.abs(pacing.target - t) < .001) return;
+        // A past seek can leave a separate playable region far beyond
+        // the current fetch. Continue from the passage the listener
+        // chose, without downloading the minutes between the two.
+        const fetchedThrough = Math.max(0, pacing.offset - 307) / 10000;
+        if (t < pacing.target || t > fetchedThrough || t > bufferedThrough()) startPacing(t, pacing.media);
+      }
       function applySeek() {
         clearTimeout(seekTimer);
         seekTimer = undefined;
         if (!waitingForCopy() && resume !== null && audio.readyState >= 1) {
           const position = Math.min(resume, audio.duration || resume);
           resume = null;
-          if (Math.abs(audio.currentTime - position) > .001) {
-            audio.currentTime = position;
+          const moved = Math.abs(audio.currentTime - position) > .001;
+          if (moved) audio.currentTime = position;
+          // A drag back to zero before metadata changes the requested
+          // passage even though the element's clock has never moved.
+          seekPaced(position);
+          if (moved) {
             lastSeek = performance.now();
             disarm();
             if (wanted) buffering();
@@ -730,6 +1032,13 @@ html.nature-open {overflow:hidden}
         keepSession();
         atTail = false;
         resume = Number(seek.value);
+        if (paceFirst) {
+          paceFirst = false;
+          audio.preload = 'metadata';
+          startPacing(resume);
+          update();
+          return;
+        }
         if (waitingForCopy()) { update(); return; }
         if (audio.preload === 'none') audio.preload = 'metadata';
         connect(retrySource());
@@ -759,6 +1068,7 @@ html.nature-open {overflow:hidden}
         }
       });
       function playing() {
+        if (wanted) pacing?.pump?.();
         if (waitingForCopy() || suppressRestart() || !wanted || audio.paused || audio.seeking || audio.readyState < 2) return;
         // A partial response can contain a valid duration but end before
         // the first timeupdate. Anchor the false-end check at first sound
@@ -786,6 +1096,7 @@ html.nature-open {overflow:hidden}
         if (wanted && audio.readyState >= 3) playing();
       });
       audio.addEventListener('seeking', () => {
+        seekPaced(audio.currentTime);
         heardAt = -Infinity;
         // Some mobile decoders rewind on their own before "ended".
         // An intentional waveform seek clears atTail first.
@@ -798,6 +1109,7 @@ html.nature-open {overflow:hidden}
         }
       });
       audio.addEventListener('timeupdate', () => {
+        if (wanted) pacing?.pump?.();
         if (audio.ended && !audio.paused) audio.pause();
         atTail = wanted && !audio.seeking && audio.currentTime >= audio.duration - .35;
         if (wanted && !atTail && !audio.paused && !audio.seeking && audio.currentTime > 0) {
@@ -833,6 +1145,7 @@ html.nature-open {overflow:hidden}
       function restoreClock() {
         // A frozen page's elapsed wall time says nothing about the stream.
         disarm();
+        if (wanted) pacing?.pump?.();
         if (!wanted || recovery || document.hidden) return;
         if (audio.paused) stop();
         else watchClock();
@@ -844,6 +1157,7 @@ html.nature-open {overflow:hidden}
         if (event.persisted) restoreClock();
       });
       window.addEventListener('online', () => {
+        if (wanted) pacing?.pump?.();
         if (!recovery?.offline) return;
         clearTimeout(recovery.timer);
         recovery = null;
@@ -859,7 +1173,7 @@ html.nature-open {overflow:hidden}
         restart = true;
         stop();
       });
-      if (nav?.connection?.saveData) audio.preload = 'none';
+      if (nav?.connection?.saveData || paceFirst) audio.preload = 'none';
       if (audio.preload !== 'none') connect();
       update();
     }
@@ -906,8 +1220,8 @@ html.nature-open {overflow:hidden}
   }
 
   function mountFilm() {
-    // A continuous, silent H.264 timeline. Music has its own priority and
-    // never waits for images, source-buffer operations, or a second player.
+    // One silent 1080-line timeline. The audio element is the only clock.
+    // A paced audio start can share a short, bounded warm-up on thin links.
     const home = document.getElementById('view-journey');
     const frame = document.querySelector('.coast-frame');
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -916,19 +1230,21 @@ html.nature-open {overflow:hidden}
     // after switching to fast Wi-Fi. Measure the actual transfers instead.
     let limited=Boolean(net?.saveData);
     // Keep the playlist, decoder header and every frame on the same film revision.
-    const filmRoot = 'music-video/assets/film/b2fa161b098f/';
+    const filmRoot = 'music-video/assets/film/e01fb26f3e11/';
     if(frame.dataset)frame.dataset.frames=filmRoot+'frames/';
     const fps=30, duration=8300/fps, end=46;
     const part = t => t < 2 ? 0 : Math.min(end, 1 + Math.floor((t-2)/6));
     const start = i => i === 0 ? 0 : 2 + (i-1)*6;
     const filename = i => String(i).padStart(2,'0') + '.m4s';
     let audio, choice, film, track, visible=true, away=false, engaged=false;
-    // Both variants display the same 121:45 frame with 1080 rows. The
+    // All variants display the same 121:45 frame with 1080 rows. The
     // anamorphic encode fits chips limited to 1920 coded samples per line.
     const codec = {small:'video/mp4; codecs="avc1.640028"',wide:'video/mp4; codecs="avc1.640032"'};
+    codec.lean=codec.flow=codec.small;
+    const light = size => size==='lean' || size==='flow';
     const supported = type => window.MediaSource?.isTypeSupported?.(type);
     const wideSupported = !window.MediaSource || supported(codec.wide);
-    let weakDecoder=false;
+    let weakDecoder=false, halfRate=false;
     const preferWide = () => wideSupported && !weakDecoder && !limited &&
       (innerWidth>=900 || (innerWidth>=680 && innerWidth*(window.devicePixelRatio||1)>=1360));
     let small=!preferWide(), blocked=false, denied=false;
@@ -943,16 +1259,21 @@ html.nature-open {overflow:hidden}
         const [wide,compact]=await Promise.all([
           query(codec.wide,2904,5200000),query(codec.small,1920,2700000)
         ]);
-        if (compact.supported && (!wide.supported || (!wide.smooth && compact.smooth) ||
+        if (compact.supported && !compact.smooth && (!wide.supported || !wide.smooth)) {
+          halfRate=true;
+          weakDecoder=true;
+          refreshBudget();
+        } else if (compact.supported && (!wide.supported || (!wide.smooth && compact.smooth) ||
             (compact.smooth && !wide.powerEfficient && compact.powerEfficient))) {
           weakDecoder=true;
           refreshBudget();
         }
       } catch {}
     }
-    // Keep both small, zero-origin decoder headers in the page. No extra
+    // Keep the zero-origin decoder headers in the page. No extra
     // round trip on Play, a seek, or a change of resolution.
-    const headers = {"wide":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzZtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACOXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAaVtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFQbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEHN0YmwAAADEc3RzZAAAAAAAAAABAAAAtGF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAALWAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA6YXZjQwFkADL/4QAeZ2QAMqzZQC2AieWXAWoEBAKAAAADAIAAAB4HjBjLAQAFaOvssiz9+PgAAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0ABDI4ABktUAAT1iAAAAAEHN0dHMAAAAAAAAAAAAAABBzdHNjAAAAAAAAAAAAAAAUc3RzegAAAAAAAAAAAAAAAAAAABBzdGNvAAAAAAAAAAAAAAAobXZleAAAACB0cmV4AAAAAAAAAAEAAAABAAAAAAAAAAAAAAAAAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2MS43LjEwMw==","small":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzptb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACPXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAaltZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFUbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABFHN0YmwAAADIc3RzZAAAAAAAAAABAAAAuGF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAHgAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA+YXZjQwFkACj/4QAiZ2QAKKzZQHgCJ+X/wB5AFBqBAQCgAAADACAAAAeB4wYywAEABWjr7LIs/fj4AAAAABBwYXNwAAAAeQAAAFAAAAAUYnRydAAH0fQAMNQAACky4AAAABBzdHRzAAAAAAAAAAAAAAAQc3RzYwAAAAAAAAAAAAAAFHN0c3oAAAAAAAAAAAAAAAAAAAAQc3RjbwAAAAAAAAAAAAAAKG12ZXgAAAAgdHJleAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAAAAAGF1ZHRhAAAAWW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAAAQAAAABMYXZmNjEuNy4xMDM="};
+    const headers = {"lean":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzhtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACO3RyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAadtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFSbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEnN0YmwAAADGc3RzZAAAAAAAAAABAAAAtmF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAHgAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA8YXZjQwFkACj/4QAhZ2QAKKzTAeAIn5f/AHkAUGoEBAKAAAADAIAAAA8HjBicAQAEaOrvLP34+AAAAAAQcGFzcAAAAHkAAABQAAAAFGJ0cnQAAL5uAASzIAAEgFgAAAAQc3R0cwAAAAAAAAAAAAAAEHN0c2MAAAAAAAAAAAAAABRzdHN6AAAAAAAAAAAAAAAAAAAAEHN0Y28AAAAAAAAAAAAAAChtdmV4AAAAIHRyZXgAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAAABhdWR0YQAAAFltZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAACxpbHN0AAAAJKl0b28AAAAcZGF0YQAAAAEAAAAATGF2ZjYxLjcuMTAz","flow":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzhtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACO3RyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAadtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFSbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEnN0YmwAAADGc3RzZAAAAAAAAAABAAAAtmF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAHgAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA8YXZjQwFkACj/4QAhZ2QAKKzTAeAIn5f/AHkAUGoEBAKAAAADAIAAAA8HjBicAQAEaOrvLP34+AAAAAAQcGFzcAAAAHkAAABQAAAAFGJ0cnQAAmJaAA9CQAANu6AAAAAQc3R0cwAAAAAAAAAAAAAAEHN0c2MAAAAAAAAAAAAAABRzdHN6AAAAAAAAAAAAAAAAAAAAEHN0Y28AAAAAAAAAAAAAAChtdmV4AAAAIHRyZXgAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAAABhdWR0YQAAAFltZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAACxpbHN0AAAAJKl0b28AAAAcZGF0YQAAAAEAAAAATGF2ZjYxLjcuMTAz","small":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzptb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACPXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAaltZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFUbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABFHN0YmwAAADIc3RzZAAAAAAAAAABAAAAuGF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAHgAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA+YXZjQwFkACj/4QAiZ2QAKKzZQHgCJ+X/wB5AFBqBAQCgAAADACAAAAeB4wYywAEABWjr7LIs/fj4AAAAABBwYXNwAAAAeQAAAFAAAAAUYnRydAAH0fQAMNQAACky4AAAABBzdHRzAAAAAAAAAAAAAAAQc3RzYwAAAAAAAAAAAAAAFHN0c3oAAAAAAAAAAAAAAAAAAAAQc3RjbwAAAAAAAAAAAAAAKG12ZXgAAAAgdHJleAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAAAAAGF1ZHRhAAAAWW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAAAQAAAABMYXZmNjEuNy4xMDM=","wide":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzZtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACOXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAaVtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFQbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEHN0YmwAAADEc3RzZAAAAAAAAAABAAAAtGF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAALWAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA6YXZjQwFkADL/4QAeZ2QAMqzZQC2AieWXAWoEBAKAAAADAIAAAB4HjBjLAQAFaOvssiz9+PgAAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0ABDI4ABktUAAT1iAAAAAEHN0dHMAAAAAAAAAAAAAABBzdHNjAAAAAAAAAAAAAAAUc3RzegAAAAAAAAAAAAAAAAAAABBzdGNvAAAAAAAAAAAAAAAobXZleAAAACB0cmV4AAAAAAAAAAEAAAABAAAAAAAAAAAAAAAAAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2MS43LjEwMw=="};
+    const seekOffsets = {"lean":[[],[69597,153290],[76673,151076],[80126,152432],[68878,138577],[82480,149607],[76616,156640],[75372,147808],[79985,154409],[75569,149689],[85314,161006],[76531,148679],[78146,152728],[77277,150537],[72528,148843],[82732,146283],[78962,154867],[67642,145988],[76753,153277],[80216,155809],[75707,160802],[76486,152022],[79121,154362],[69478,144168],[79207,157010],[41521,105020],[78323,149479],[78045,155218],[76826,153484],[72684,147981],[77464,156172],[72941,150380],[73421,142891],[65806,130853],[79289,156547],[75347,150167],[77793,162583],[69729,145397],[71733,149582],[74175,151685],[79915,153655],[75153,153396],[77322,152951],[87113,164389],[74215,144318],[77152,157860],[75935,144513]],"flow":[[],[227029,482909],[221857,446281],[250295,481598],[210390,488866],[232041,420634],[219441,463491],[212673,426838],[263670,486332],[208923,427965],[251155,502404],[236575,459294],[230781,444002],[222426,455945],[211958,435653],[250795,465095],[243154,483139],[223309,466318],[250300,494645],[250796,496114],[215965,461386],[232440,450447],[228780,447957],[253854,502691],[218561,436450],[119500,303495],[264385,509003],[246974,476926],[234268,481935],[235869,492286],[242949,485702],[208945,419566],[199691,398887],[244876,527211],[225894,432250],[231991,450275],[215451,443704],[220137,436951],[211399,466478],[229200,458611],[256161,483143],[212337,434539],[238091,462583],[262957,509699],[215336,429229],[227580,474878],[240911,450197]]};
     const initBytes = size => Uint8Array.from(atob(headers[size]), ch=>ch.charCodeAt(0));
     let align=true, lastJump=-Infinity, lastTrim=0, running=null, stopped=false;
     let reconnectAt=0, restarts=0, offline=false;
@@ -1005,6 +1326,10 @@ html.nature-open {overflow:hidden}
       align=true;
     }
     function stopRequests(s) {
+      if (frame.dataset) {
+        delete frame.dataset.stream;
+        delete frame.dataset.buffered;
+      }
       if (!s || s.native) return;
       clearTimeout(s.timer);
       s.timer=0;
@@ -1043,7 +1368,7 @@ html.nature-open {overflow:hidden}
       s.next?.controller.abort();
       s.next=null;
       interrupt(s);
-      small=size==='small';
+      small=size!=='wide';
       s.size=size;
       s.initialised=false;
       s.fast=0;
@@ -1055,14 +1380,28 @@ html.nature-open {overflow:hidden}
       return true;
     }
     // Each part starts on a keyframe with its original presentation time.
-    async function readPart(s, file, controller) {
-      if (!['small','wide'].includes(s.size) || !/^\d{2}\.m4s$/.test(file)) throw Error('Invalid film asset');
-      const urgent=engaged && animate() && !limited && start(parseInt(file,10)) <= position()+2;
+    async function readPart(s, file, controller, offset=0) {
+      if (!['lean','flow','small','wide'].includes(s.size) || !/^\d{2}\.m4s$/.test(file)) throw Error('Invalid film asset');
+      const urgent=engaged && (light(s.size) || (animate() && !limited)) &&
+        start(parseInt(file,10))<=position()+2;
       const response = await fetch(filmRoot + s.size + '/' + file, {
         signal:controller.signal, credentials:'same-origin', mode:'same-origin',
+        headers:offset?{Range:'bytes='+offset+'-'}:undefined,
         cache:s.errors?'reload':'force-cache', priority:urgent?'auto':'low', redirect:'error'
       });
-      if (!response.ok || response.status===206) throw Error('Incomplete film transfer');
+      // Some CDNs ignore Range and return the complete group. It is also
+      // decodable. Reject a mismatched or truncated partial response.
+      if (response.status===206) {
+        const range=response.headers?.get('Content-Range')?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
+        if (!offset || !range || +range[1]!==offset || +range[2]+1!==+range[3] ||
+            Number(response.headers.get('Content-Length')||(+range[3]-offset))!==+range[3]-offset) {
+          s.noRange=true;
+          throw Error('Incomplete film range');
+        }
+      } else if (!response.ok) {
+        if (offset) s.noRange=true;
+        throw Error('Incomplete film transfer');
+      }
       return response;
     }
     function interrupt(s) {
@@ -1114,10 +1453,20 @@ html.nature-open {overflow:hidden}
         },s.size==='wide'?(s.headerWait!=null?5700:3300):7200);
       };
       try {
+        // Let the independently timed images take over on a failure,
+        // never compete for a third share of a working narrow connection.
+        if (frame.dataset && !s.errors) frame.dataset.stream='buffering';
         const queued=s.next?.i===i ? s.next : null;
         const began=s.headerWait=queued?.began ?? performance.now();
         refresh();
-        const request=queued ? queued.response : readPart(s,filename(i),controller);
+        // A jump to the last seconds of a six-second transfer need only
+        // fetch the keyframe immediately preceding the requested lyric.
+        // Full plays and sequential prefetches always use the normal URL.
+        const t=Math.max(position(),s.joinTime||0), key=Math.floor((t-start(i))/2);
+        const offset=!queued && !s.errors && !s.noRange && i===part(t) && key>0 &&
+          !contains(b.buffered,t) ? seekOffsets[s.size]?.[i]?.[key-1] : 0;
+        s.loadingFrom=start(i)+(offset?key*2:0);
+        const request=queued ? queued.response : readPart(s,filename(i),controller,offset||0);
         s.next=null;
         // A prefetched response whose headers are already here is a
         // ready transfer, not another slow server. Let it use the link.
@@ -1131,7 +1480,7 @@ html.nature-open {overflow:hidden}
         const reader=response.body?.getReader?.();
         // Feed the first packets promptly. Once there is a runway, group
         // network chunks to avoid hundreds of main-thread buffer events.
-        let block=new Uint8Array(262144);
+        let block=new Uint8Array(light(s.size)?65536:262144);
         let n=0, total=0, firstBytes=0, sampleTime;
         if (header) { block.set(header);n=header.byteLength; }
         for (;;) {
@@ -1141,7 +1490,11 @@ html.nature-open {overflow:hidden}
           refresh();
           if (value?.length) {
             total+=value.length;
-            if (!firstBytes) { firstBytes=total; sampleTime=performance.now(); }
+            if (!firstBytes) {
+              firstBytes=total;
+              sampleTime=performance.now();
+              if (frame.dataset && frame.dataset.stream!=='buffering') frame.dataset.stream='buffering';
+            }
             if (n+value.length>block.length) {
               const bigger=new Uint8Array(n+value.length);
               bigger.set(block.subarray(0,n));block=bigger;
@@ -1160,68 +1513,43 @@ html.nature-open {overflow:hidden}
             const available=Math.max(1,elapsed-.5*overlap);
             const bytesPerMs=(total-firstBytes)/available;
             const remaining=expected-total;
-            const nearEnd=expected>0 && (remaining<196608 || total>expected*.80);
+            const nearEnd=expected>0 && (remaining<(light(s.size)?24576:196608) || total>expected*.80);
             // Give startup contention a chance to clear. Later, switch if
             // the remaining transfer will overrun the current buffer.
             const runway=Math.max(0,start(i)-position());
             const late=!expected || remaining/bytesPerMs>Math.max(0,runway-.75)*1000;
-            // Hide the next round trip behind this segment's last packets
-            // on thin links, without launching two full downloads at once.
-            if (!initial && s.size==='small' && !s.next && nearEnd &&
-                start(i+1)<position()+3 && bytesPerMs<680 && remaining>0 &&
-                remaining/bytesPerMs<Math.min(600,sampleTime-began+20)) queueNext(s);
-            // Two seconds is the entire opening. When the song and movie
-            // share a slow cold connection, the first shot can finish after
-            // its deadline. Start buffering the next independent group now
-            // instead of spending the following verse catching up.
-            if (initial && elapsed>300 && !nearEnd && !s.next && !b.updating &&
-                animate() && !playingSeek && position()>.25 && position()<2 &&
-                !frame.classList.contains('filming') && bytesPerMs<510 &&
-                !contains(b.buffered,position()+.1)) {
-              // The opener has a separate bit budget. Allow for a new
-              // request only when changing tracks. A compact transfer
-              // already in flight needs only its remaining bytes.
-              const openingBytes=353748;
-              const restartMS=s.size==='wide'?sampleTime-began:0;
-              const need=s.size==='wide'?openingBytes:(expected||openingBytes)-total;
-              if (need>0 && position()+(restartMS+need/bytesPerMs)/1000>1.68) {
-                s.joinAt=1;
-                if (s.size==='wide' && selectSize(s,'small')) return;
-                interrupt(s);
-                fill(s);
-                return;
+            // Never restart a healthy lean transfer just because a group
+            // boundary passed. The new frames are useful as they arrive.
+            // A higher rate can be exchanged in place before the first
+            // key arrives, avoiding six seconds of unplayable backlog.
+            if (s.size!=='lean' && !nearEnd && !b.updating &&
+                elapsed>(initial?290:770) && (initial || late) &&
+                !contains(b.buffered,start(i)+.1)) {
+              const openingBytes=313685;
+              const low=bytesPerMs<160, medium=bytesPerMs<345;
+              const target=low?'lean':medium?'flow':'small';
+              const downgrade=low || (s.size!=='flow' && (medium ||
+                (s.size==='wide' && bytesPerMs<(initial?850:705))));
+              if (downgrade && target!==s.size) {
+                const t=position();
+                // Reuse the current shot if a key can still arrive in
+                // time. Otherwise connect to the next independent group.
+                const key=low?16384:medium?45056:openingBytes*.48;
+                const eta=Math.max(0,sampleTime-began)+key/bytesPerMs;
+                if (animate() && !playingSeek && i<end && part(t)===i &&
+                    t>.35 && (t+eta/1000>start(i+1)-.45 ||
+                      (low && i>0 && t>start(i)+1.5))) s.joinAt=i+1;
+                if (selectSize(s,target)) return;
               }
             }
-            if (s.size==='wide' && !nearEnd && elapsed>(initial?330:800) && bytesPerMs<(initial?850:705) &&
-                (initial || late) && !contains(b.buffered,start(i)+.1)) {
-              const firstPaintMS=sampleTime-began + 163840/bytesPerMs;
-              if (initial && animate() && position()>.36 && position()+firstPaintMS/1000>1.31)
-                s.joinAt=1;
-              if (selectSize(s,'small')) return;
-            }
-            // Even the compact stream can outrun a congested link.
-            // If delivery is falling further behind the song, spend the
-            // next bytes on a future keyframe instead of obsolete footage.
-            if (s.size==='small' && !nearEnd && elapsed>1200 && bytesPerMs<330 &&
-                animate() && !s.retarget && !b.updating) {
-              const t=position(), current=part(t);
-              if (i<=current && t>start(i)+1.5 && !contains(b.buffered,t) &&
-                  !contains(b.buffered,t-.90) && !contains(b.buffered,t+.25)) {
-                const next=current+1+(start(current+1)-t<2.5?1:0);
-                if (next<=end && start(next)<=t+8.5) {
-                  s.joinAt=next;
-                  interrupt(s);
-                  sleep();
-                  fill(s);
-                  return;
-                }
-              }
-            }
+            if (!s.next && expected>0 && remaining>0 && start(i+1)<position()+5 &&
+                remaining/bytesPerMs<Math.min(650,Math.max(120,sampleTime-began+25))) queueNext(s);
           }
           const needsFrames=!contains(b.buffered,Math.min(position()+.75,duration-1/fps));
           // Avoid holding back a full quarter second of a slow 1080p
           // connection when the decoder is already waiting for samples.
-          const target=needsFrames ? (s.size==='small'?32768:65536) : 196608;
+          const target=light(s.size) ? (needsFrames?6144:32768) :
+            needsFrames ? (s.size==='small'?32768:65536) : 196608;
           if (n && (done || n>=target)) {
             s.partial.add(i);
             await write(block.subarray(0,n));
@@ -1239,6 +1567,17 @@ html.nature-open {overflow:hidden}
         s.partial.delete(i);
         s.pending=null;
         s.errors=0;
+        // The network hint can be stale or absent. If the lean transfer
+        // itself took longer than playback and all its frames expired,
+        // give future bytes to the upcoming cue instead of chasing time.
+        if (s.size==='lean' && i>0 && animate() && !s.retarget && i<end &&
+            position()>=start(i+1) && !contains(b.buffered,position())) {
+          if (performance.now()-began>7200) s.misses=(s.misses||0)+1;
+          if (s.misses>=2) { usePrints();return; }
+          // A cold jump may cost a whole round trip before the first
+          // packet arrives. Rejoin on the next key before giving up.
+          s.joinTime=Math.min(276,Math.ceil((position()+.45)/2)*2);
+        } else s.misses=0;
         // Let Chrome present a paused seek into the final fraction of
         // a second. Subsequent appends reopen this same MediaSource.
         if (i===end && s.source.readyState==='open' && !b.updating && contains(b.buffered,duration-1/fps)) {
@@ -1249,7 +1588,17 @@ html.nature-open {overflow:hidden}
         const now=performance.now();
         if (s.size==='wide' && i===0 && now-began>1600 && !s.next && animate() &&
             !contains(b.buffered,position()+.1) && selectSize(s,'small')) return;
-        if (s.size==='small' && preferWide() && !s.next && animate()) {
+        if (light(s.size) && !s.next && animate() && i>0) {
+          // Promote only with measured headroom. A fast cache read
+          // must not persuade a weak link to download the entire wide cut.
+          const took=now-began, rate=took>20?total/took:0;
+          const floor=s.size==='lean'?185:480;
+          s.fast=rate>floor ? s.fast+1 : 0;
+          if (s.fast>=3 && !limited && (!halfRate || s.size==='lean') && now-s.changedAt>6500 && contains(b.buffered,position()+9) &&
+              selectSize(s,s.size==='lean'?'flow':'small')) return;
+          if (s.size==='flow' && rate && rate<128 && !contains(b.buffered,position()+5) &&
+              selectSize(s,'lean')) return;
+        } else if (s.size==='small' && preferWide() && !s.next && animate()) {
           s.fast=total>985*(now-began) ? s.fast+1 : 0;
           if (s.fast>=3 && now-s.changedAt>10000 && contains(b.buffered,position()+12) &&
               selectSize(s,'wide')) return;
@@ -1266,9 +1615,11 @@ html.nature-open {overflow:hidden}
         // Retain buffered video while backing off. A couple of missing
         // packets used to disable animation until the next Play gesture.
         s.errors++;
+        if (frame.dataset) delete frame.dataset.stream;
         s.next?.controller.abort();
         s.next=null;
         if (show() && s.size==='wide' && selectSize(s,'small')) return;
+        if (show() && s.errors>=2 && s.size!=='lean' && selectSize(s,'lean')) return;
         interrupt(s);
         if (!show() || offline) return;
         if (s.source.readyState==='closed' || error?.name==='InvalidStateError' ||
@@ -1284,13 +1635,18 @@ html.nature-open {overflow:hidden}
       }
     }
     function fill(s) {
+      // An updateend from the abandoned group can race the new audio
+      // range. Let seeked choose its target before issuing any requests.
+      if (audio.seeking && s.retarget) return;
       if (s !== track || !s.buffer || s.buffer.updating || s.pending || s.timer || offline || denied || !show()) return;
       const t=position(), b=s.buffer, current=part(t);
       if (current>=s.joinAt || !animate()) s.joinAt=0;
-      let i=s.joinAt || current;
+      if (audio.paused || t>=s.joinTime) s.joinTime=0;
+      const target=Math.max(s.joinTime||0,t);
+      let i=s.joinAt || part(target);
       const ahead = !engaged || !animate() ? 0 : s.lowMemory ? 5 : limited ? 9 : 15;
       const ranges=b.buffered;
-      while (i<=end && !s.partial.has(i) && contains(ranges,start(i)+.10)) i++;
+      while (i<=end && !s.partial.has(i) && contains(ranges,i===part(target)?target:start(i)+.10)) i++;
       if (i>end || (i>current && start(i)>t+ahead)) return;
       // Keep roughly two previous transfers and at most three ahead. On
       // a tight mobile quota retain the current segment and its neighbour.
@@ -1306,6 +1662,8 @@ html.nature-open {overflow:hidden}
         try { b.remove(future,duration); } catch { fallback(s); }
         return;
       }
+      if (limited && s.size!=='lean' && selectSize(s,'lean')) return;
+      if (halfRate && !light(s.size) && selectSize(s,'flow')) return;
       if (!preferWide() && s.size==='wide' && selectSize(s,'small')) return;
       if (s.next && s.next.i!==i) {s.next.controller.abort();s.next=null;}
       const controller=s.next?.controller || new AbortController();
@@ -1313,22 +1671,37 @@ html.nature-open {overflow:hidden}
       s.loading=i;
       appendPart(s,i,controller);
     }
-    // On a cold tablet the player, artwork and song share the same link.
-    // Estimate the opening budget from this page's largest recent transfer.
-    // Skip cache hits and old observations, and let completed film segments
-    // drive all later decisions. Both initial choices have 1080 rows.
-    function constrainedStart() {
+    // A recent same-origin transfer is more useful than an old cellular
+    // estimate. Short cache hits and time to first byte are not throughput.
+    function firstSize() {
       const now=performance.now();
       let sample;
       for (const row of performance.getEntriesByType?.('resource') || []) {
         if (!row.transferSize || row.encodedBodySize<16384 || now-row.responseEnd>10000 ||
-            !/\/music-video\/(?:assets\/coast-[^/]+\.webp|player\.js)(?:\?|$)/.test(row.name)) continue;
+            row.responseStart>=row.responseEnd ||
+            !/\/music-video\/(?:assets\/coast-[^/]+\.(?:webp|avif)|player\.js)(?:\?|$)/.test(row.name)) continue;
         if (!sample || row.encodedBodySize>sample.encodedBodySize) sample=row;
       }
-      return sample && sample.encodedBodySize<1100*(sample.responseEnd-sample.responseStart);
+      const rate=sample ? sample.encodedBodySize/(sample.responseEnd-sample.responseStart) :
+        net?.downlink>0 ? net.downlink*125 : /(?:3g|2g)$/.test(net?.effectiveType) ? 110 : Infinity;
+      // Below the combined cost of the lightest movie and the music,
+      // reserve the soundtrack and switch to the timed 1080-line prints.
+      // Require corroboration: the script can share the link with HTML.
+      if (rate<46 && net?.downlink>0 && net.downlink<.38) return 'stills';
+      if (limited || rate<196) return 'lean';
+      if (halfRate || rate<431) return 'flow';
+      return rate<1100 || !preferWide() ? 'small' : 'wide';
+    }
+    function usePrints() {
+      dispose();
+      sleep(true);
+      stopped=true;
+      if (frame.dataset) frame.dataset.stream='stills';
     }
     function openStream(native=false) {
-      if (!film && !small && supported(codec.small) && constrainedStart()) small=true;
+      const size=firstSize();
+      if (size==='stills') { usePrints(); return; }
+      small=size!=='wide';
       if (!film) {
         film=document.createElement('video');
         film.className='coast-film';
@@ -1364,13 +1737,13 @@ html.nature-open {overflow:hidden}
         frame.append(film);
       }
       const mime=small ? codec.small : codec.wide;
-      const s=track={size:small?'small':'wide',initialised:false,errors:0,partial:new Set(),joinAt:0,
+      const s=track={size,initialised:false,errors:0,partial:new Set(),joinAt:0,
         changedAt:performance.now(),fast:0,slow:0,dropWindows:0,retarget:false};
       film.preload='auto';
       if (native || !supported(mime)) {
-        if (!film.canPlayType('application/vnd.apple.mpegurl')) {dispose();stopped=true;return;}
+        if (!film.canPlayType('application/vnd.apple.mpegurl')) {usePrints();return;}
         s.native=true;
-        film.src=filmRoot+(small?'small/index.m3u8?v=2':'adaptive.m3u8');
+        film.src=filmRoot+(limited?'lean/index.m3u8?v=2':weakDecoder?'small/index.m3u8?v=2':'adaptive.m3u8');
         return;
       }
       let source;
@@ -1383,6 +1756,11 @@ html.nature-open {overflow:hidden}
           source.duration=duration;
           s.buffer.addEventListener('updateend',()=>{
             if (s!==track) return;
+            // The first audio bytes may deliberately wait for this
+            // event. Test the buffer before consulting audio.readyState.
+            if (frame.dataset && frame.dataset.buffered!=='ready' &&
+                contains(s.buffer.buffered,Math.min(position()+(s.size==='lean'?1.75:.65),duration-1/fps)))
+              frame.dataset.buffered='ready';
             update();fill(s);
           });
           s.buffer.addEventListener('error',()=>fallback(s));
@@ -1414,12 +1792,20 @@ html.nature-open {overflow:hidden}
     function update() {
       if (!audio || !engaged || denied) return;
       if (audio.ended || (!audio.currentTime && audio.paused) || !allowed()) { suspend(true);return; }
+      if (stopped) {
+        if (frame.dataset && frame.dataset.stream!=='stills') frame.dataset.stream='stills';
+        return;
+      }
       if (!show()) {suspend();return;}
       if (audio.seeking) {
         if (track) track.retarget=true;
         sleep();return;
       }
-      if (!audio.readyState) return;
+      if (!audio.readyState) {
+        if (!track && !offline && performance.now()>=reconnectAt && supported(codec.small) &&
+            light(firstSize()) && !audio.paused) openStream();
+        return;
+      }
       if (!track) {
         // A play gesture must never compete with the song's first bytes.
         if (offline || performance.now()<reconnectAt) return;
@@ -1440,13 +1826,22 @@ html.nature-open {overflow:hidden}
         // If the opening has expired without even a header, hand its
         // slot to the eight-second cut. The next shot must already be
         // in flight. Never discard a partial body on a normal crossing.
-        if (s.pending && s.loading===0 && s.headerWait!=null && s.next?.i===1 &&
+        if (s.pending && !light(s.size) && s.loading===0 && s.headerWait!=null && s.next?.i===1 &&
             t>=2 && t<8 && animate()) interrupt(s);
         if (s.pending && (s.retarget || part(t)>s.loading+1) &&
-            s.loading!==part(t) && !contains(s.buffer.buffered,t)) interrupt(s);
+            (s.loading!==part(t) || s.loadingFrom>t+.002 ||
+              (s.retarget && light(s.size) && t-s.loadingFrom>=2)) &&
+            !contains(s.buffer.buffered,t)) interrupt(s);
+        if (s.retarget && playingSeek && !audio.paused && s.size==='lean' && t>1 &&
+            !contains(s.buffer.buffered,t) && !s.pending && t<duration-2) {
+          // At 500 kbps, fetching two seconds already partly elapsed can
+          // leave the decoder chasing the clock for an entire verse. A
+          // running jump joins the next key. Paused frame selection stays exact.
+          s.joinTime=Math.min(276,Math.ceil((t+1.12)/2)*2);
+        }
         s.retarget=false;
         fill(s);
-        if (s.pending && s.headerWait!=null && performance.now()-s.headerWait>=650) queueNext(s);
+        if (s.pending && !light(s.size) && s.headerWait!=null && performance.now()-s.headerWait>=650) queueNext(s);
         if (!contains(s.buffer.buffered,t)) return;
         // Start with a short runway, even if the song has crossed a
         // fragment boundary while waiting. Paused scrubs need one frame.
@@ -1505,7 +1900,8 @@ html.nature-open {overflow:hidden}
     // startup and seeking. One busy gesture must not lock the entire film
     // to the lower rate. No extra animation timer is needed.
     function checkFrames(s,now) {
-      if (s.native || s.size!=='wide' || weakDecoder || !film.getVideoPlaybackQuality ||
+      if (s.native || light(s.size) || halfRate || (s.size==='wide' && weakDecoder) ||
+          !film.getVideoPlaybackQuality ||
           now-lastJump<1600 || film.readyState<3 || !contains(film.buffered,position()+.7)) return;
       if (s.quality && now-s.quality.at<1600) return;
       const q=film.getVideoPlaybackQuality(), previous=s.quality;
@@ -1520,6 +1916,10 @@ html.nature-open {overflow:hidden}
       if (loss<.035) s.dropWindows=0;
       else s.dropWindows+=loss>=.06?2:1;
       if (s.dropWindows<4) return;
+      // A tablet may support 1080p decoding but lose frames at 30 fps
+      // even on the narrower rendition. Keep all 1080 lines and halve
+      // the frame rate after repeated drops on that rendition.
+      if (s.size==='small') halfRate=true;
       weakDecoder=true;
       // A fast link can queue another 21 seconds of frames the device
       // cannot draw smoothly. After sustained loss keep at least three
@@ -1550,7 +1950,12 @@ html.nature-open {overflow:hidden}
       // song or the transfer. update() restores the film when ready.
       if (align || s.starved || (!contains(film.buffered,position()) && Math.abs(drift)>.4)) {
         s.frozenAt??=now;
-        if (now-s.frozenAt>3000 && position()<duration-.25) frame.classList.remove('filming');
+        if (now-s.frozenAt>(s.size==='lean' && playingSeek?5200:3000) && position()<duration-.25 && frame.classList.contains('filming')) {
+          // Release directly to the next compact cue after a long stall
+          // instead of imposing the cold-start timer again after a seek.
+          if (frame.dataset) frame.dataset.stream='stalled';
+          frame.classList.remove('filming');
+        }
       } else s.frozenAt=null;
       if (offline) return;
       // A decoder can remain in "seeking" or "waiting" indefinitely
@@ -1593,13 +1998,14 @@ html.nature-open {overflow:hidden}
       choice?.addEventListener('change',update);
       const button=media.parentElement.querySelector('.nature-play');
       let interested=false;
-      const hint=()=>{
+      const hint=(gesture=false)=>{
         interested=true;
-        if (!track && !engaged && !limited && !offline && audio.readyState>=2 && show() &&
+        if (!track && !engaged && !offline && show() &&
+            ((!limited && audio.readyState>=2) || (gesture===true && light(firstSize()))) &&
             supported(small?codec.small:codec.wide)) openStream();
       };
       button.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse') hint(); });
-      button.addEventListener('pointerdown',hint,{passive:true});
+      button.addEventListener('pointerdown',()=>hint(true),{passive:true});
       button.addEventListener('focus',hint);
       for (const name of ['pointerleave','pointercancel','blur']) {
         button.addEventListener(name,()=>{interested=false;});
@@ -1636,7 +2042,8 @@ html.nature-open {overflow:hidden}
       audio.addEventListener('seeking',()=>{
         playingSeek=!audio.paused && !audio.ended;
         engaged=true;
-        if (track) {track.retarget=true;track.joinAt=0;}
+        if (track) {track.retarget=true;track.joinAt=0;track.joinTime=0;track.misses=0;}
+        if (frame.dataset) delete frame.dataset.buffered;
         sleep();
       });
       audio.addEventListener('seeked',()=>{blocked=false;align=true;update();});
@@ -1656,7 +2063,13 @@ html.nature-open {overflow:hidden}
       else if (!preferWide()) track.fast=0;
     }
     window.addEventListener('resize',refreshBudget);
-    net?.addEventListener?.('change',refreshBudget);
+    net?.addEventListener?.('change',()=>{
+      refreshBudget();
+      if (stopped && net.downlink>=.5 && supported(codec.small)) {
+        stopped=false;
+        update();
+      }
+    });
     checkDecoder();
     document.addEventListener('visibilitychange', update);
     window.addEventListener('pagehide',()=>{away=true;suspend();});
@@ -1701,86 +2114,190 @@ html.nature-open {overflow:hidden}
     const frame=host.querySelector('.coast-frame');
     const dir=frame?.dataset?.frames;
     if (!dir || typeof Image!=='function') return;
+    const compact=dir.replace(/frames\/$/,'stills/');
     const home=document.getElementById('view-journey');
     const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const choice=host.querySelector('.nature-motion-choice input');
     const cues=interludes.concat(lines.filter(line=>line[1]).map(line=>line[0])).sort((a,b)=>a-b);
-    let current=null, pending=null, wake=0, active=false, previous=-1;
-    function reset() {
-      if (wake) clearTimeout(wake);
-      wake=0; active=false; previous=-1;
+    const net=window.navigator?.connection;
+    let current=null, pending=null, next=null, fading=null;
+    let wake=0, active=false, stream, away=false, offline=false;
+    let lead=0, retryAt=0, avifFailed=false;
+    function cancel() {
       if(pending) {
-        pending.onload=pending.onerror=null;
-        pending.removeAttribute('src');
+        pending.image.onload=pending.image.onerror=null;
+        pending.image.removeAttribute('src');
         pending=null;
       }
-      current?.remove();
-      current=null;
+      next=null;
+      retryAt=0;
+    }
+    function disarm() {
+      if(wake)clearTimeout(wake);
+      wake=0;
+    }
+    function clearScene() {
+      fading?.remove();
+      current?.image.remove();
+      fading=current=null;
     }
     function hidden() {
-      return frame.classList.contains('filming') || document.hidden || home?.hidden ||
+      return away || frame.classList.contains('filming') || document.hidden || home?.hidden ||
         song.ended || (motion?.matches && !choice?.checked);
     }
-    function cue() {
-      let at=0;
-      for(const t of cues) {
-        if(t>song.currentTime) break;
-        at=t;
-      }
-      return at;
+    function cue(t) {
+      let i=0;
+      while(i+1<cues.length && cues[i+1]<=t)i++;
+      return i;
     }
-    function draw() {
-      if(!active || song.seeking || pending || hidden())return;
-      const t=cue();
-      if(previous===t) return;
-      previous=t;
-      const image=pending=new Image();
+    function present(item) {
+      const {image}=item;
+      fading?.remove();
+      const last=fading=current?.image;
+      current=item;
+      frame.append(image);
+      if(!motion?.matches && !song.paused && image.animate) {
+        // Cross-fade decoded pictures. Release the previous texture as
+        // soon as the compositor finishes, even on an interrupted fade.
+        const fade=image.animate({opacity:[0,1]},{duration:380,easing:'ease-in-out'});
+        fade.onfinish=fade.oncancel=()=>{
+          if(fading===last){last?.remove();fading=null;}
+        };
+      } else {
+        last?.remove();
+        fading=null;
+      }
+    }
+    function request(index,lean) {
+      const image=new Image();
+      const item=pending={index,image,began:performance.now()};
       image.className='coast-cue';
       image.alt='';
       image.decoding='async';
       image.fetchPriority='low';
-      image.onload=()=>{
-        if(pending!==image)return;
+      function finish() {
+        if(pending!==item)return;
         pending=null;
-        if(hidden())return reset();
-        if(cue()!==t)return draw();
-        // Swap only after the new image can paint. One full-resolution
-        // scene is retained, even on devices where video memory is scarce.
-        current?.remove();
-        current=image;
-        frame.append(image);
+        image.onload=image.onerror=null;
+        if(hidden() || song.seeking)return;
+        // Estimate the next transfer, including decode. On a link slower
+        // than a lyric, skip ahead to the scene that will be due then.
+        // Always wait for the song before revealing an early arrival.
+        const seconds=Math.min(24,(performance.now()-item.began)/1000);
+        lead=lead ? .35*lead+.65*seconds : seconds;
+        next=item;
+        draw();
+      }
+      function failed() {
+        if(pending!==item)return;
+        pending=null;
+        if(hidden() || song.seeking)return;
+        if(lean) {
+          // Older decoders may support WebP alone. Do not pay for a
+          // second unsupported AVIF on every subsequent phrase.
+          avifFailed=true;
+          lead=0;
+          draw();
+        } else retryAt=performance.now()+2000;
+      }
+      image.onload=()=>{
+        if(image.decode)image.decode().then(finish,failed);
+        else finish();
       };
-      image.onerror=()=>{if(pending===image)pending=null;};
-      image.src=dir+Math.round(t*100)+'.webp';
+      image.onerror=failed;
+      const name=Math.round(cues[index]*100);
+      image.src=lean ? compact+name+'.avif' : dir+name+'.webp';
+    }
+    function draw() {
+      if(!active || song.seeking || hidden() || offline)return;
+      if(pending) {
+        if(performance.now()-pending.began<30000)return;
+        cancel();
+      }
+      const t=song.currentTime, due=cue(t);
+      if(next) {
+        if(next.index>due)return;
+        // A slight miss is preferable to a frozen cover. A seek has
+        // its own cancellation path and must never resurrect old art.
+        if(next.index>=due-1)present(next);
+        next=null;
+      }
+      if(performance.now()<retryAt)return;
+      const rate=song.playbackRate||1;
+      // Bootstrap legacy WebP on the slowest links. Budget about 2 Mbit
+      // per print and reserve 100 kbit/s for audio and request overhead.
+      // Replace this estimate as soon as a real transfer completes.
+      const initial=avifFailed && net?.downlink>0 && (stream==='stills' || net.downlink<.4)
+        ? 2/Math.max(.14,net.downlink-.10) : 0;
+      let target=song.paused ? due : cue(t+(lead||initial)*rate);
+      if(current?.index===target) {
+        // Allow for timeupdate granularity and round-trip variance when
+        // fetching the next cue. Never get a second image ahead.
+        if(song.paused || !lead || target+1===cues.length ||
+           cues[target+1]-t>(lead+.55)*rate)return;
+        target++;
+      }
+      const lean=!avifFailed && (stream==='stills' || stream==='stalled' || stream==='buffering' ||
+        net?.saveData || /2g|3g/.test(net?.effectiveType) ||
+        net?.downlink<=1.5 || lead>1.5 ||
+        frame.querySelector?.('.coast-print')?.currentSrc?.includes('coast-economy.avif'));
+      request(target,lean);
     }
     function sync() {
-      if(hidden() || (song.paused && !song.currentTime)) return reset();
-      if(active) return draw();
-      if(song.paused || song.seeking) {
-        if(wake)clearTimeout(wake);
-        wake=0;
+      const was=stream;
+      stream=frame.dataset.stream;
+      const off=hidden();
+      frame.classList.toggle('rippling',!off && !song.paused && !song.seeking);
+      if(off || (song.paused && !song.currentTime)) {
+        disarm();
+        cancel();
+        clearScene();
+        active=false;
+        lead=0;
         return;
       }
+      // A real film transfer has priority. Keep the last decoded still
+      // on screen until the video is visible, but free the network.
+      if(was!==stream) {
+        disarm();
+        if(stream==='buffering') {active=false;cancel();}
+        else if(was==='buffering')active=true;
+      }
+      if(stream==='stills' || stream==='stalled')active=true;
+      if(song.seeking) {
+        disarm();
+        cancel();
+        lead=0;
+        if(current && current.index!==cue(song.currentTime))clearScene();
+        return;
+      }
+      if(active)return draw();
+      if(song.paused || offline)return disarm();
       if(!wake)wake=setTimeout(()=>{
         wake=0;
-        if(!hidden() && !song.paused){
+        if(!hidden() && !song.paused && !song.seeking){
           active=true;
           draw();
         }
-      },4500);
+      },stream==='buffering'?16000:4500);
     }
     if(typeof MutationObserver==='function') {
       const observer=new MutationObserver(sync);
-      observer.observe(frame,{attributes:true,attributeFilter:['class']});
+      observer.observe(frame,{attributes:true,attributeFilter:['class','data-stream']});
       if(home)observer.observe(home,{attributes:true,attributeFilter:['hidden']});
     }
-    for(const event of ['playing','pause','ended','emptied','seeked'])song.addEventListener(event,sync);
-    song.addEventListener('timeupdate',()=>{if(active)draw();});
+    for(const event of ['play','playing','pause','ended','emptied','seeking','seeked'])song.addEventListener(event,sync);
+    song.addEventListener('timeupdate',()=>{
+      if(stream!==frame.dataset.stream)sync();
+      else if(active)draw();
+    });
     document.addEventListener('visibilitychange',sync);
     choice?.addEventListener('change',sync);
     motion?.addEventListener?.('change',sync);
-    window.addEventListener('online',()=>{previous=-1;sync();});
-    window.addEventListener('pagehide',reset);
+    window.addEventListener('offline',()=>{offline=true;disarm();cancel();});
+    window.addEventListener('online',()=>{offline=false;avifFailed=false;lead=0;sync();});
+    window.addEventListener('pagehide',()=>{away=true;sync();});
+    window.addEventListener('pageshow',()=>{away=false;sync();});
     sync();
   }
 

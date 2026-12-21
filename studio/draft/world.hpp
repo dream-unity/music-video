@@ -63,6 +63,9 @@ float unit[16384];
 unsigned int color[512];
 inline unsigned int rgb(float r,float g,float b){return (255U<<24)|(clamp(int(r+.5f),0,255)<<16)|(clamp(int(g+.5f),0,255)<<8)|(clamp(int(b+.5f),0,255));}
 inline float sn(float a){return unit[(int(a*2607.5946f))&16383];}
+inline void setupWaves(){
+ for(int i=0;i<16384;i++)unit[i]=sinf(tau*i/16384.);
+}
 const Pt ridgepts[]={{0,64},{17,64},{29,76},{45,62},{53,57},{69,64},{78,53},{93,60},{111,43},{121,32},{131,38},{164,8},{188,29},{204,34},{215,54},{232,52},{235,58},{247,56},{282,100},{307,124},{318,117},{332,127},{352,117},{366,110},{380,123},{399,138},{408,141},{425,149},{439,149},{449,163},{472,166},{484,182},{498,181},{510,184},{527,192},{543,200},{1441,200}};
 void setup(){
  base.read("coast.png");
@@ -71,7 +74,7 @@ void setup(){
  if(!fp){perror("stars.gray");abort();}
  for(auto &i:sky.p){int x=fgetc(fp);if(x<0)abort();i=x;}fclose(fp);
  if(filesystem::exists("epoch0.png"))for(int i=0;i<3;i++)future[i].read(("epoch"+to_string(i)+".png").c_str());else for(auto&f:future)f=base;
- for(int i=0;i<16384;i++)unit[i]=sinf(tau*i/16384.);
+ setupWaves();
  for(int x=0,j=0;x<W;x++){
    while(ridgepts[j+1].x<x)++j;
    Pt a=ridgepts[j],b=ridgepts[j+1];
@@ -119,6 +122,22 @@ struct Grade{
     finale=E(263.5,271,t);
  }
 };
+// Use the same drifting shoreline for the water and the final colour pass.
+// Follow the seal around its rim, then fan out across the open water.
+// Coordinates are on the engraved plate, independent of camera / output size.
+struct MarineVeil {
+ float dy2,left;
+ MarineVeil(float y,float t):dy2(sq(y-197)){
+    left=756-.0019f*dy2+18*sn(.026f*y-.47f*t)+7*sn(.062f*y+.76f*t);
+ }
+ float weight(float x,float drift=0)const{
+    float outside=E(sq(145),sq(204),sq(x-720)+dy2);
+    return outside*E(left,left+245,x+drift);
+ }
+ static float shore(float x,float t){
+    return 406+11*sn(.018f*x-.79f*t)+6*sn(.043f*x+.54f*t);
+ }
+};
 // Cross-section of the rising sea in the first chorus. A lit sheet of
 // water sweeps upward as marine life enters, with refracted shafts above
 // the seabed. The absorption profile strengthens continuously with depth.
@@ -126,25 +145,33 @@ void pelagic(unsigned* data,float t){
  float deep=B(t,53.3,56.11,75.7,79.8);
  if(deep<.001f)return;
  float crest=E(60.7,64.88,t),fall=E(74.8,79.6,t);
- float beams[W*2],edge[W];
+ float beams[W*2],edge[W],shore[W];
  for(int x=0;x<W*2;x++){
     float u=x+7.7f*sn(.017f*x+t*.6f);
     float ray=sn(.041f*u+.83f*t+sn(u*.013f-t*.9f))+.61f*sn(.071f*u-.59f*t)+.25f*sn(.19f*u+t);
     beams[x]=8.f*ray+19.f*gs((ray-1.22f)*4.f)+13.f*sn(.005f*u-t*.21f);
-    if(x<W)edge[x]=(91-82*crest)+29*sn(t*.69f+x*.009f)*(1-crest)+6*sn(t*2.6f+.021f*x)+2*sn(t*2.f-.15f*x)+139*fall;
+    if(x<W){
+      edge[x]=(91-82*crest)+29*sn(t*.69f+x*.009f)*(1-crest)+6*sn(t*2.6f+.021f*x)+2*sn(t*2.f-.15f*x)+139*fall;
+      shore[x]=MarineVeil::shore(x,t);
+    }
  }
- for(int y=0;y<404;y++){
-    float left=881+6*sn(t*1.46f+.012*y)+9*sn(t*.68f+y*.036f)-E(210,358,y)*28;
-    float water=deep*E(404,303,y),bottom=E(159,351,y);
-    for(int x=840;x<W;x++){
+ // Each noise octave is bounded by one. Preserve the full moving feather
+ // even at maximum refraction, including where the bank curves under the seal.
+ constexpr float fine=.47f,finer=.31f,maxTurb=1+fine+finer;
+ constexpr float drift=12,crestDrift=5,bedDrift=6,crestStart=-31;
+ for(int y=0;y<H;y++){
+    MarineVeil veil(y,t);
+    float bottom=E(159,351,y);
+    for(int x=max(0,int(veil.left-drift*maxTurb));x<W;x++){
       float z=y-edge[x];
-      auto&p=data[y*W+x];
-      float a=water*E(left-40,left+36,x)*E(-14,3,z);
-      if(a<.002f)continue;
-      float d=E(0,290,z);
+      if(z < crestStart-crestDrift*maxTurb || y > shore[x]+bedDrift*maxTurb)continue;
       const auto& g=ocean::grain();
       float turb=g.value(x*.011f-y*.007f+t*.23f,y*.014f-t*.46f)+
-          .47f*g.value(.056f*x-.13f*t,y*.076f-.31f*t)+.31f*g.value(x*.14f+.3f*t,y*.23f+t*.55f);
+          fine*g.value(.056f*x-.13f*t,y*.076f-.31f*t)+finer*g.value(x*.14f+.3f*t,y*.23f+t*.55f);
+      float a=deep*veil.weight(x,drift*turb)*E(crestStart,16,z+crestDrift*turb)*E(0,114,shore[x]-y+bedDrift*turb);
+      if(a<.002f)continue;
+      auto&p=data[y*W+x];
+      float d=E(0,290,z);
       float u=beams[int(x+.243*y+2.1*turb)];
       float L=192-64*d+15*turb+u*(1-.77*d)+10*R((y+85)*W+x)+55*gs((z-8-turb*5)*.078);
       L+=18*g.value((x-y*.22)*.048f+t*.41f,.12f*z+t*.28f)*E(150,18,z);

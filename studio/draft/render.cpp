@@ -6,7 +6,7 @@
 #include "fronts.hpp"
 #include "passage.hpp"
 #include "trace.hpp"
-#include "kin.hpp"
+#include "relics.hpp"
 #include "lineage.hpp"
 #include "meeting.hpp"
 using namespace tide;
@@ -24,11 +24,11 @@ cairo_surface_t* compose(cairo_t*c,double t){
  skyart(c,k);
  tides(c,k);
  banks(c,k);sails(c,k);
- seal(c,k);trace::whorl(c,t);passage::river(c,t);passage::recovery(c,t);
+ seal(c,k);refraction(c,t);trace::whorl(c,t);passage::river(c,t);passage::recovery(c,t);
  lineage::draw(c,t);
  plants::distance(c,t);trace::seam(c,t,1);
  fauna::draw(c,t);
- basebank(c,k);trace::seam(c,t,-1);rail(c,k);kin::draw(c,t);plants::draw(c,t);meteor(c,k);flight::draw(c,t);rain(c,k);
+ basebank(c,k);trace::seam(c,t,-1);rail(c,k);relics::draw(c,t);plants::draw(c,t);meteor(c,k);flight::draw(c,t);rain(c,k);
  pre(c,k);trace::path(c,t);
  flood(c,k);trace::squall(c,t);
  wisdom::draw(c,t);meeting::draw(c,t);

@@ -21,7 +21,7 @@ inline void finish(cairo_surface_t *out,const Grade &k,lens::Mark view){
  float dusk=(.19f+.81f*s.life)*(1-k.rain)*(1-k.night);
  float lamp=E(206.9,209.6,t)*E(215.6,212,t);
  // Two series of moving shafts, at different depths in the mist.
- float edge[nx],sx[nx],wet[nx],forest[nx],back[nx],core[nx],slant[3100];
+ float edge[nx],sx[nx],wet[nx],forest[nx],back[nx],core[nx],seabed[nx],slant[3100];
  for(int i=0;i<3100;i++){
    float p=(i-550)-s.sx;
    slant[i]=gs(p*.0027f)*(.48+.27*sn(.028*p-.49*t)+.22*sn(.079*p+.38*t)+.14*sn(.119*p+.3*t));
@@ -33,6 +33,7 @@ inline void finish(cairo_surface_t *out,const Grade &k,lens::Mark view){
    edge[i]=sq(z*z);
    forest[i]=E(853,1030,x)+E(535,337,x);
    wet[i]=E(347,611,x);
+   if(sea>0)seabed[i]=MarineVeil::shore(x,t);
    back[i]=gs((x-720)/182.f);
    core[i]=gs((x-720)/140.f);
  }
@@ -40,7 +41,7 @@ inline void finish(cairo_surface_t *out,const Grade &k,lens::Mark view){
    float v=(j+.5f)/ny*2-1,y=view.y+v*268/view.z;
    float top=E(233,46,y),surf=E(275,340,y)*E(493,383,y),land=E(79,210,y)*E(383,320,y);
    float area=E(540,421,y);
-   float canopy=sea*E(404,326,y);
+   MarineVeil veil(y,t);
    float exposure=shore*area;
    float flash=fire*E(392,169,y);
    float shafts=beam*E(422,134,y)*(1-k.ash);
@@ -54,7 +55,8 @@ inline void finish(cairo_surface_t *out,const Grade &k,lens::Mark view){
      float ray=slant[int(sx[i]+skew+550)]*shafts;
      float haze=core[i]*lantern,sky=top*(1-back[i]);
      float kelp=land*season*forest[i];
-     float shoal=surf*wet[i]+canopy*E(842,1035,sx[i]);
+     float shoal=surf*wet[i];
+     if(sea>0)shoal+=sea*veil.weight(sx[i])*E(0,114,seabed[i]-y);
      float saturation=mid*(1-.79f*amberInk)*(1-.84f*haze);
      float cool=(blue+eclipse*.78f+shoal*.66f+sky*.28f)*saturation;
      float dark=(.17f+.18f*(1-dusk)+.12f*edge[i]+.061f*sq(v*v)+

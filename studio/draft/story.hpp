@@ -172,6 +172,34 @@ void shelf(cairo_t*c,cairo_surface_t*rock,double x,double y,double width,double 
     seg(c,u-1,m+d+2,u+span,coast(u+span)+d+2,.69,umber,.43*a);
  }
 }
+// Keep all the engraved architecture in register. As the mist clears,
+// a continuous moving boundary reveals the waterfront from ground to
+// roof. The mist has a feathered edge in every direction.
+void city(cairo_t*c,cairo_surface_t*harbor,double t,double opacity){
+ static const int w=cairo_image_surface_get_width(harbor),h=cairo_image_surface_get_height(harbor);
+ static auto* mask=cairo_image_surface_create(CAIRO_FORMAT_A8,w,h);
+ cairo_surface_flush(mask);
+ auto* data=cairo_image_surface_get_data(mask);
+ int pitch=cairo_image_surface_get_stride(mask);
+ float growth=E(234,246.2,t);
+ for(int i=0;i<w;i++){
+   float x=603.f*i/w;
+   float wind=17*sn(.037*x+t*.72)+9*sn(.104*x-t*.53)+3*sn(.193*x+.96*t);
+   float leading=-36+growth*232+(1-growth)*(.108*abs(x-277)+wind);
+   float bank=4.2f+2.1f*sn(.089*x+t*1.7f)+.8f*sn(.18*x+t);
+   float alpha=255*opacity*E(0,39,x);
+   for(int j=0;j<h;j++){
+     float height=145.f*(h-j)/h;
+     data[j*pitch+i]=alpha*E(leading+13,leading-17,height)*E(bank-3,bank+5,height)+.5f;
+   }
+ }
+ cairo_surface_mark_dirty(mask);
+ cairo_save(c);
+ cairo_translate(c,891,162);cairo_scale(c,603./w,145./h);
+ cairo_set_source_surface(c,harbor,0,0);
+ cairo_mask_surface(c,mask,0,0);
+ cairo_restore(c);
+}
 void banks(cairo_t*c,const Grade&k){
  static auto*rock=loadPNG("stone.png");static auto*palm=loadPNG("fern.png");static auto*harbor=loadPNG("harbor.png");
  double t=k.t;
@@ -179,16 +207,7 @@ void banks(cairo_t*c,const Grade&k){
  double garden=B(t,77,84,99,105)+B(t,108,115,142.93,144.34)+B(t,148.21,155,165,172)+.87*B(t,212,219,234,243);
  double now=B(t,234,244.45,256.6,266.2);
  if(now>.01) {
-   // Individual towers rise asynchronously. Keep the lowest storeys on
-   // the same horizon and preserve the vertical lines of the buildings.
-   const int blocks[]={0,62,94,144,168,185,201,229,264,282,307,334,378,403,442,471,518,561,603};
-   for(int j=0;j<18;j++){
-      int x=blocks[j],width=blocks[j+1]-x;
-      double start=234.0+rn(7*j+333)*6.5+3*gs((x-273)/127.);
-      double h=145*(.10+.90*E(start,start+5.81+rn(83+j)*3.4,t));
-      cairo_save(c);cairo_rectangle(c,891+x,133,width,176);cairo_clip(c);
-      print(c,harbor,891,307-h,603,h,.93*now);cairo_restore(c);
-   }
+   city(c,harbor,t,.93*now);
    haze(c,1206,302,387,40,pearl,.75*now);
    for(int i=0;i<83;i++){
     double x=953+495*rn(i*6+1);double y=301-rn(i*6+2)*59*gs((x-1217)/120);
@@ -299,9 +318,40 @@ void tides(cairo_t*c,const Grade&k){
   }
  }
 }
+// A glint moves through the three engraved rings before resolving into
+// the galaxy. Source and reflection travel on the same unbroken horizon.
+void refraction(cairo_t*c,double t){
+ if(t<=0||t>=2.44)return;
+ double v=B(t,0,.26,1.04,2.44);
+ double drift=1-std::exp(-1.41*t);
+ for(int dir:{-1,1}){
+   double x=720+dir*163*drift;
+   double beam=14+42*drift;
+   haze(c,x,196,beam,14,0xffb443,.74*v);
+   haze(c,x,196,beam*.66,7,shine,.96*v);
+   spark(c,x,196,5+9*drift,v);
+   for(int i=0;i<13;i++){
+     double d=i/13.;
+     double x0=x-dir*d*beam;
+     seg(c,x0,196,x0-dir*(beam/13.+.4),196,2.7-1.9*d,pearl,v*(1-d));
+   }
+ }
+ for(int n=0;n<3;n++){
+   double u=(t-.19*n)/1.88;
+   if(u<=0||u>=1)continue;
+   double r=9+139*sqrt(u),a=v*sin(M_PI*u);
+   orbit(c,720,196,r,r,1.02,gold,a*.71);
+   orbit(c,720,196,r-1.25,r-1.25,.83,shine,a*.86);
+   for(int j=0;j<44;j++){
+     double theta=rn(n*220+j)*tau+.31*t,rr=r+R(17*j+23)*7;
+     double x=720+rr*cos(theta),y=196+rr*sin(theta);
+     dab(c,x,y,.48+rn(23*j)*.68,pearl,a*(.65+.33*sn(t*4.2+6*j)));
+   }
+ }
+}
 void seal(cairo_t*c,const Grade&k){
  double t=k.t;
- double spiral=B(t,-.18,4.1,9.3,15.3),ocean=B(t,19.41,24.02,34,41),cell=B(t,33,39,45,51);
+ double spiral=B(t,-.56,2.96,9.3,15.3),ocean=B(t,19.41,24.02,34,41),cell=B(t,33,39,45,51);
  double ice=B(t,135.7,138.55,142.95,143.58),reveal=E(214.6,221,t);
  double bloom=B(t,54.9,57.29,77.10,85.6)+B(t,169.2,174.5,178.3,184.9);
  double dance=B(t,86,91,97,102)+B(t,178,183,189,194);
@@ -488,7 +538,7 @@ void pre(cairo_t*c,const Grade&k){
 }
 // The flood reflects whatever is actually standing on the ledge. Read the
 // completed exposure before writing any water, so one wave never samples
-// a previous frame. The same rule works for vegetation, rock and families.
+// a previous frame. The same rule works for vegetation, rock and driftwood.
 void flood(cairo_t*c,const Grade& k){
  const double t=k.t;
  Swash shore(t);
@@ -591,19 +641,15 @@ void sails(cairo_t*c,const Grade&k) {
   ink(c,0x5f4830,.91*a);cairo_fill(c);
   seg(c,-32,-4,35,-6,1.6,pearl,a*.9);
   seg(c,-45,2,56,2.5,1.29,pearl,a);
-  if(i==0){
-   for(int j=-1;j<2;j++){dab(c,j*15,-21,4,umber,a);seg(c,j*15,-19,j*15+4,-10,6,umber,a);
-    seg(c,j*15-5,-16,j*15+13*sin(t*2.25),6,2,umber,a);}
-  }else{
-   for(int j=0;j<(i>=2?2:1);j++){
-    double x=12-33*j,h=69-j*14;
-    seg(c,x,-h-6,x,-8,1.87,umber,a);seg(c,x,-h,-46,-10,.67,umber,a);
-    cairo_move_to(c,x-1,-h);cairo_curve_to(c,x-4,-41,x-22+4*sin(t*2.3),-23,x-33,-15);
-    cairo_line_to(c,x+2,-16);cairo_close_path(c);
-    ink(c,pearl,a);cairo_fill_preserve(c);ink(c,umber,a*.82);cairo_set_line_width(c,.94);cairo_stroke(c);
-    seg(c,x,-h-2,x+12,-h+2,2,0xb56937,a);
-    for(int m=0;m<5;m++)seg(c,x-2,-19-4*m,x-25+4*m,-18-4*m,1,0xa88357,a*.76);
-   }
+  // The empty boats catch the same gust successively.
+  for(int j=0;j<(i>=2?2:1);j++){
+   double x=12-33*j,h=69-j*14;
+   seg(c,x,-h-6,x,-8,1.87,umber,a);seg(c,x,-h,-46,-10,.67,umber,a);
+   cairo_move_to(c,x-1,-h);cairo_curve_to(c,x-4,-41,x-22+4*sin(t*2.3-i*.7),-23,x-33,-15);
+   cairo_line_to(c,x+2,-16);cairo_close_path(c);
+   ink(c,pearl,a);cairo_fill_preserve(c);ink(c,umber,a*.82);cairo_set_line_width(c,.94);cairo_stroke(c);
+   seg(c,x,-h-2,x+12,-h+2,2,0xb56937,a);
+   for(int m=0;m<5;m++)seg(c,x-2,-19-4*m,x-25+4*m,-18-4*m,1,0xa88357,a*.76);
   }
   for(int j=0;j<15;j++)seg(c,-13+R(8*j)*20,5+j*1.8,23+R(8*j+1)*19,5+j*1.8,.83,j%2?pearl:umber,(1-j/15.)*a*.67);
   cairo_restore(c);

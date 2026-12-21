@@ -391,7 +391,6 @@ static void shoal(cairo_t*c,double t,double when,int count,int phase){
   double x=(near?965.:1371.)+r(z+1)*(near?48:52);
   if(i==0)x=945.+phase*6.;
   x=std::max(917.,x);
-  if(phase==2 && near)continue; // the first human family crosses here
   double y=tidal?(i==0?348.:349.5+3.*r(z+3)):324.5+3.*r(z+3);
   double fullHeight=phase==1?158.:phase==2?157.:149.;
   double h=(i==0||(phase==2&&i==1))?fullHeight:fullHeight*(.29+.53*rnd(z+5));

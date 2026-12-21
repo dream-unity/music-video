@@ -36,11 +36,11 @@ function still(at, width) {
 }
 // Seek to each onset, but sample its thumbnail at the action.
 const markers = [
-  [0, 'First light', 3], [13.12,'Three generations',15], [19.90,'Salt & rain',23],
+  [0, 'First light', 3], [13.12,'Names in the tide',15], [19.90,'Salt & rain',23],
   [34.28,'Roots',37], [42.88,'Rising water',48], [56.33,'First seas',63],
   [80,'Landfall',88], [105.84,'Moon river',109], [112.64,'Age of giants',119],
   [137.62,'Impact',143.6], [148.2,'New life',157], [176.38,'Ice age',182],
-  [191.92,'The crossing',197], [205.62,'Wood & flame',210], [218.88,'The family tree',228],
+  [191.92,'The flood',197], [205.62,'Wood & flame',210], [218.88,'The branching tree',228],
   [240.04,'The present',246], [261.55,'The meeting',273.9]
 ];
 if (movie === '--markers') {

@@ -536,7 +536,9 @@ inline void swash(View view,const SeaState& sea){
             float bend=dx*.1f-.00023f*sq(dx);
             float y=y0+bend+g.value(x*.027f+.83f*t,3*r+.32f*t)*3.f+g.value(x*.125f,1.03f*t)*1.4f;
             float edge=(y>441?294.f-1.34f*(y-441):238.f+(y-388.f)*.97f);
-            float a=amp*ease(-22.f,30.f,x-edge)*ease(-230.f,-90.f,sx)*ease(440.f,110.f,sx);
+            // Let the foam dissipate inside both ends of the sampled shore.
+            float a=amp*ease(-22.f,30.f,x-edge)*ease(-230.f,-90.f,sx)*ease(440.f,110.f,sx)
+                       *ease(209,252,x)*ease(790,691,x);
             if(a<.01f)continue;
             float local=g.value(.025f*x+t*1.2f,-t*.59f);
             float h=(6.f+8.f*p+4*local)*(.45f+.55f*sea.energy);

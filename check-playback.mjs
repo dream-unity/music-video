@@ -96,12 +96,81 @@ async function exercise() {
   return {width:innerWidth,firstAudio,firstMotion,frames:quality.totalVideoFrames,dropped:quality.droppedVideoFrames};
 }
 
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp',
+// Optional cold-start regression for the 0:23 tablet failure. One shared
+// downstream budget for the complete document, artwork, audio and movie.
+// Use the real decoder, without a browser extension or requests off the host.
+const slow=process.argv.includes('--slow');
+async function weakConnection(){
+  if(document.readyState==='loading') await new Promise(resolve=>
+    document.addEventListener('DOMContentLoaded',resolve,{once:true}));
+  const q=selector=>document.querySelector(selector);
+  const audio=q('#site-song'), button=q('.nature-play'), frame=q('.coast-frame');
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const began=performance.now();
+  let firstAudio,firstMotion,stalls=0,drift=[],decoded=0;
+  audio.addEventListener('playing',()=>{firstAudio??=performance.now()-began;});
+  audio.addEventListener('waiting',()=>{if(firstAudio!=null)stalls++;});
+  button.dispatchEvent(new Event('pointerdown',{bubbles:true}));
+  button.click();
+  while(audio.currentTime<24){
+    await wait(100);
+    const now=performance.now()-began;
+    const video=q('video');
+    const visible=frame.classList.contains('filming') && video?.readyState>=2;
+    if(visible && !video.paused) firstMotion??=now;
+    if(now>6000 && (!firstAudio || !firstMotion)) throw Error('Cold start: '+[firstAudio,firstMotion]);
+    if(now>35000 || audio.error || video?.error) throw Error('Playback interrupted at '+audio.currentTime);
+    if(audio.currentTime>4)drift.push(visible?Math.abs(video.currentTime-audio.currentTime):Infinity);
+    if(audio.currentTime>=23 && !decoded) {
+      if(!visible || video.paused || video.videoHeight!==1080 || video.videoWidth<1920) throw Error('No HD motion at 0:23');
+      decoded=video.getVideoPlaybackQuality().totalVideoFrames;
+    }
+  }
+  button.click();
+  const p95=drift.sort((a,b)=>a-b)[Math.floor(.95*drift.length)];
+  const report={kbps:500,latencyMs:350,audioMs:Math.round(firstAudio),videoMs:Math.round(firstMotion),
+    decodedAt23:decoded,stalls,p95DriftMs:Math.round(1000*p95)};
+  if(stalls || decoded<280 || p95>.25 || Math.abs(firstMotion-firstAudio)>1200)
+    throw Error(JSON.stringify(report));
+  return report;
+}
+
+// Hold headers for one round trip, then share about 62,500 bytes/s across
+// all current sockets. Never count cancelled image requests as active.
+function metered(){
+  const active=new Set();
+  let previous=performance.now();
+  const tick=setInterval(()=>{
+    const now=performance.now();
+    const budget=(now-previous)*62.5;
+    previous=now;
+    if(!active.size)return;
+    const share=Math.floor(budget/active.size);
+    for(const job of active){
+      if(job.res.destroyed){active.delete(job);continue;}
+      const end=Math.min(job.at+share,job.bytes.length);
+      job.res.write(job.bytes.subarray(job.at,end));
+      job.at=end;
+      if(end===job.bytes.length){job.res.end();active.delete(job);}
+    }
+  },40);
+  return {
+    send(res,bytes){
+      const job={res,bytes,at:0};
+      const delay=setTimeout(()=>{if(!res.destroyed)active.add(job);},350);
+      res.once('close',()=>{clearTimeout(delay);active.delete(job);});
+    },
+    stop(){clearInterval(tick);}
+  };
+}
+
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.avif':'image/avif',
   '.svg':'image/svg+xml','.mp3':'audio/mpeg','.m4s':'video/mp4','.mp4':'video/mp4','.webmanifest':'application/manifest+json'};
 async function check(width){
   const profile=mkdtempSync(join(tmpdir(),'poi-chrome-'));
   let finish,fail,timer,chrome;
   const result=new Promise((resolve,reject)=>{finish=resolve;fail=reject});
+  const pipe=slow?metered():null;
   const server=createServer((req,res)=>{
     const path=new URL(req.url,'http://localhost').pathname;
     if(path==='/report'){
@@ -117,7 +186,7 @@ async function check(width){
     let bytes;
     try{bytes=readFileSync(new URL('../'+file,import.meta.url))}catch{return res.writeHead(404).end()}
     if(file==='index.html') bytes=Buffer.from(bytes.toString().replace('</body>',()=>`<script>
-      (${exercise.toString()})().then(
+      (${(slow?weakConnection:exercise).toString()})().then(
         result=>fetch('/report?result='+encodeURIComponent(JSON.stringify(result))),
         error=>fetch('/report?error='+encodeURIComponent(error.message+' '+error.stack))
       );</script></body>`));
@@ -131,7 +200,8 @@ async function check(width){
     }
     res.setHeader('Accept-Ranges','bytes');
     res.setHeader('Content-Length',bytes.length);
-    res.end(bytes);
+    if(pipe)pipe.send(res,bytes);
+    else res.end(bytes);
   });
   try {
     server.listen(0,'127.0.0.1');
@@ -145,6 +215,7 @@ async function check(width){
     timer=setTimeout(()=>fail(Error('Playback timed out')),60000);
     console.log('Chrome playback',await result);
   } finally {
+    pipe?.stop();
     clearTimeout(timer);
     server.close();server.closeAllConnections();
     if(chrome?.pid && chrome.exitCode===null){const done=once(chrome,'exit');chrome.kill();await done}
@@ -159,4 +230,4 @@ async function check(width){
     }
   }
 }
-for(const width of [390,1280])await check(width);
+for(const width of slow?[1280]:[390,1280])await check(width);
