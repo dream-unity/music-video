@@ -15,7 +15,7 @@ const fire = (el, type) => el.dispatchEvent(new Event(type));
 
 // Run the actual browser player. A decoder can settle a play() promise and
 // dispatch media events in separate tasks, even after a pause or a new tap.
-function player({online = true, saveData = false, loading = false, latency = 0, effectiveType = '4g',
+function player({online = true, saveData = false, loading = false, latency = 0, rtt, effectiveType = '4g',
     downlink, resources = [], ordinaryGet = false, MediaSource, frame} = {}) {
   let now = 100, serial = 0;
   const timers = new Map();
@@ -46,12 +46,14 @@ function player({online = true, saveData = false, loading = false, latency = 0, 
   }
   const window = element(), document = element(), panel = element(), details = element();
   const toggle = element(), error = element(), clock = element(), seek = element();
-  const navigator = {onLine:online, connection:{saveData,effectiveType,downlink}};
+  const navigator = {onLine:online, connection:{saveData,effectiveType,downlink,rtt}};
   if (frame) {
     document.querySelector = name => name === '.coast-frame' ? frame : null;
     window.MutationObserver = class {
       constructor(callback) { this.callback = callback; }
-      observe(target) { target.notify = this.callback; }
+      observe(target, {attributeFilter}) {
+        target.notify = name => { if (!name || attributeFilter.includes(name)) this.callback(); };
+      }
       disconnect() { delete frame.notify; }
     };
   }
@@ -150,6 +152,31 @@ test('a failed metadata preload goes straight to the other copy in the play gest
   p.playing();
   assert.equal(p.busy(),false);
   assert.equal(p.error.textContent,'');
+});
+
+test('a silent first request on responsive Wi-Fi recovers once, without cutting off a slow handshake', () => {
+  for (const alreadyWaiting of [0,2500]) {
+    const p = player({loading:true,rtt:50});
+    p.tick(alreadyWaiting);
+    p.tap();
+    if (!alreadyWaiting) {
+      p.tick(2000);
+      assert.equal(p.audio.src,primary);
+      p.tick(200);
+    }
+    assert.deepEqual(p.requests.map(r=>r.src),alreadyWaiting ? [backup] : [primary,backup]);
+    p.metadata();
+    p.playing();
+    assert.equal(p.busy(),false);
+  }
+  for (const timing of [{latency:1300,rtt:50},{rtt:1000}]) {
+    const p = player({loading:true,...timing});
+    p.tap();
+    p.tick(5400);
+    p.metadata();
+    p.playing();
+    assert.deepEqual(p.requests.map(r=>r.src),[primary]);
+  }
 });
 
 test('a slow primary header retains the original play gesture without a competing download', () => {
@@ -1184,6 +1211,166 @@ function answerRange(p, body, contentRange, expectedStart = p.decoder.received) 
   }));
 }
 
+test('a denied MP3 probe or MediaSource constructor keeps native play inside the tap', () => {
+  for (const probe of [false,true]) {
+    class MediaSource {
+      static isTypeSupported() {
+        if (probe) throw new DOMException('Unavailable','NotSupportedError');
+        return true;
+      }
+      constructor() { throw new DOMException('Unavailable','NotSupportedError'); }
+    }
+    const p = player({downlink:.5,ordinaryGet:true,MediaSource});
+    p.tap();
+    assert.deepEqual(p.requests.map(r=>r.src),[lite]);
+    assert.equal(p.downloads.length,0);
+    p.metadata();
+    p.playing();
+    assert.equal(p.busy(),false);
+  }
+});
+
+test('a silent MediaSource releases the tap to native playback, unless paused', async () => {
+  class MediaSource extends EventTarget { static isTypeSupported() { return true; } }
+  for (const cancel of [false,true]) {
+    const p = player({loading:true,downlink:.5,ordinaryGet:true,MediaSource});
+    p.tap();
+    p.tick(1400);
+    assert.equal(p.requests.length,1);
+    if (cancel) p.tap();
+    p.tick(800);
+    await settle();
+    assert.equal(p.downloads.length,0);
+    assert.equal(p.revoked.length,1);
+    assert.equal(p.requests.length,cancel ? 1 : 2);
+    if (cancel) assert.equal(p.audio.paused,true);
+    else assert.equal(p.audio.src,lite);
+  }
+});
+
+test('a cached player on moderate Wi-Fi still leaves room for the opening picture', async () => {
+  const p = player({downlink:6,ordinaryGet:true,MediaSource:mp3Decoder().MediaSource});
+  assert.equal(p.audio.src,'');
+  p.tap();
+  assert.equal(p.audio.src,'blob:local/true-nature');
+  await settle();
+  assert.equal(p.downloads[0].path,primary);
+  assert.equal(p.downloads[0].options.headers.Range,'bytes=0-65535');
+  p.tap();
+});
+
+test('a growing first packet survives the fast timeout and builds a reserve on very slow links', async () => {
+  const p = await pacedPlayer();
+  let packets;
+  answerRange(p,new ReadableStream({start(controller) { packets = controller; }}));
+  packets.enqueue(new Uint8Array(2048));
+  await settle();
+  p.tick(3000);
+  assert.equal(p.decoder.received,0);
+  assert.equal(p.requests.length,1);
+  packets.enqueue(new Uint8Array(6144));
+  await settle();
+  assert.equal(p.decoder.received,0);
+  packets.enqueue(new Uint8Array(8192));
+  await settle();
+  assert.equal(p.decoder.received,16384);
+  p.metadata();
+  p.playing();
+  assert.equal(p.busy(),false);
+});
+
+test('a decoder discarding negative timestamps reuses the opening once after metadata', async () => {
+  for (const acceptsZero of [true,false]) {
+    const p = await pacedPlayer();
+    let packets;
+    answerRange(p,new ReadableStream({start(controller) { packets=controller; }}));
+    const append = p.decoder.appendBuffer.bind(p.decoder), batches = [];
+    p.decoder.buffered = {length:0};
+    p.decoder.appendBuffer = function(bytes) {
+      batches.push([this.timestampOffset,bytes.length,bytes[0],bytes.at(-1)]);
+      if (batches.length===2) p.metadata();
+      if (this.timestampOffset<0 || !acceptsZero) queueMicrotask(()=>fire(this,'updateend'));
+      else {
+        this.buffered={length:1,start:()=>.000001};
+        append(bytes);
+      }
+    };
+    // The first packet is still in the parser until metadata arrives.
+    packets.enqueue(new Uint8Array(8192).fill(1));
+    await settle();
+    assert.equal(batches.length,1);
+    packets.enqueue(new Uint8Array(8192).fill(2));
+    await settle();
+    assert.deepEqual(batches,[[-1105/48000,8192,1,1],[-1105/48000,8192,2,2],[0,16384,1,2]]);
+    if (!acceptsZero) {
+      assert.deepEqual(p.requests.map(r=>r.src),['blob:local/true-nature',lite]);
+      assert.equal(p.downloads[0].options.signal.aborted,true);
+      continue;
+    }
+    p.playing();
+    packets.enqueue(new Uint8Array(32768).fill(3));
+    packets.close();
+    await settle();
+    assert.equal(p.decoder.received,49152);
+    assert.equal(p.downloads.length,1);
+    assert.equal(p.requests.length,1);
+    assert.equal(p.busy(),false);
+  }
+});
+
+test('video off skips or immediately releases film readiness, including the next audio range', async () => {
+  for (const initial of [true,false]) {
+    const frame = {dataset:{stream:'buffering',video:initial ? 'off' : 'on'}};
+    const p = await pacedPlayer(frame);
+    answerRange(p);
+    await settle();
+    if (!initial) {
+      assert.equal(p.decoder.received,0);
+      frame.dataset.video='off';
+      frame.notify('data-video');
+      await settle();
+    }
+    assert.equal(frame.notify,undefined);
+    assert.equal(p.decoder.received,49152);
+    p.metadata();
+    p.playing();
+    p.audio.currentTime=.75;
+    fire(p.audio,'timeupdate');
+    assert.equal(p.downloads.length,2);
+    p.tap();
+  }
+});
+
+test('the film readiness window includes time already spent waiting for the audio', async () => {
+  const p = await pacedPlayer({dataset:{stream:'buffering'}});
+  p.tick(1100);
+  answerRange(p);
+  await settle();
+  p.tick(399);
+  await settle();
+  assert.equal(p.decoder.received,0);
+  p.tick(1);
+  await settle();
+  assert.equal(p.decoder.received,49152);
+});
+
+test('a pause before the first seek packet cancels the old request and keeps the selected passage', async () => {
+  const p = player({downlink:.5,ordinaryGet:true,MediaSource:mp3Decoder().MediaSource});
+  p.seek.value='113';
+  fire(p.seek,'input');
+  await settle();
+  p.tap();
+  p.tap();
+  assert.equal(p.downloads[0].options.signal.aborted,true);
+  p.tick(16000);
+  assert.equal(p.audio.paused,true);
+  assert.equal(p.requests.length,1);
+  p.tap();
+  await settle();
+  assert.equal(p.downloads.length,2);
+  assert.equal(p.downloads[1].options.headers.Range,p.downloads[0].options.headers.Range);
+});
+
 test('first audio batch waits only for an active film and releases on ready, timeout, hide or pause', async () => {
   for (const outcome of ['ready','limit','hide','cancel','not requested']) {
     const frame = {dataset:{stream:outcome==='not requested'?'':'buffering'}};
@@ -1443,7 +1630,7 @@ test('missing, wrong, short or stalled ranges recover natively and ignore stale 
     if (outcome==='unsupported') p.downloads[0].finish(200);
     if (outcome==='invalid') answerRange(p,null,'bytes 0-199/200');
     if (outcome==='partial') answerRange(p,new Uint8Array(128));
-    if (outcome==='timeout') { p.tick(8000); answerRange(p); }
+    if (outcome==='timeout') { p.tick(2200); answerRange(p); }
     if (outcome==='error') p.fail();
     await settle();
     assert.equal(p.downloads[0].options.signal.aborted,true,outcome);

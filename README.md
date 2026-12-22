@@ -4,11 +4,11 @@ The [Philosophy of Intelligence homepage](https://www.philosophyofintelligence.l
 
 ## Opening and picture quality
 
-The opening print already contains the light and two gulls. Extra reflections and birds stay hidden during buffering and throughout the first shot. If playback needs the recovery pictures, reflections can start when the 4.2-second picture decodes. Recovery birds first appear at the 27.06-second lyric. The film itself carries its own continuous animation.
+The opening illustration already contains the light and two gulls. During a delayed start only the water moves at first. The recovery scene adds no moving highlights in the first second. Its first additional flight follows the gull lyric at 27.06 seconds. The original movie retains its own bird choreography.
 
 The player measures how quickly the first groups arrive. It can upgrade at the two-second or eight-second boundary and reassesses the connection during the song and after a seek. It keeps the current image and audio clock during a quality change. Native HLS offers the 30 fps Full HD track first.
 
-On supported MediaSource browsers, select **HD** to prefer the most detailed stream the device can decode. This choice uses more data and overrides Data Saver for this viewing. Select HD again for automatic selection. When paused on a scene, the player can fetch just the two-second group at that position and replace the picture without restarting the song. A slow connection or an overloaded decoder can still trigger a lower rate.
+Picture quality is automatic. Use the camera button to turn video off and leave the cover visible. This releases the movie decoder and stops scene requests while the song, position and captions remain active. Turning video on joins the current lyric. Reduced motion starts with video off, and an explicit choice lasts for that viewing. Data Saver limits transfer size.
 
 All streams carry 1080 lines. The wider stream preserves the native engraving. Smaller streams reserve extra detail for subjects as they move through the scene, including the gulls and waterfall, the herd and the closing hands. The lowest rates still lose texture when many parts move together.
 
@@ -25,9 +25,9 @@ The camera stays fixed through the entire 276.67-second film. The song drives th
 
 All four show the same 121∶45 panorama. The 1920-wide versions use a 121∶80 pixel aspect ratio. The shortest transfer covers the first two seconds. Subsequent transfers contain at most three independent two-second groups. Every rendition can seek to the preceding two-second keyframe by byte range. The encoder checks every frame timestamp and seek point.
 
-- The preview is under 9 KB, with a sub-3 KB backup inside the player. Each full cover is 2904 × 1080. Browsers can use AVIF or WebP. Play can suspend an unfinished poster transfer. Once the poster loads, a visible player can prime the first two seconds on MediaSource browsers. This skips Data Saver, reduced motion and hidden pages. Audio requires a user gesture.
+- The preview is under 9 KB, with a sub-3 KB backup inside the player. Each full cover is 2904 × 1080. Browsers can use AVIF or WebP. A new compact request can yield briefly to a cold Play on a weak link. A timer restores the cover even if playback stalls. Once the poster loads, a visible player can prime the first two seconds on MediaSource browsers. This skips Data Saver, reduced motion and hidden pages. Audio requires a user gesture.
 - The standard MP3 stream uses 128 kbps. Slow connections use 80 kbps. On supported browsers, both recordings can use short byte ranges to leave bandwidth for the film. The player measures the first video packets and keeps more buffered footage on marginal links. The first audio append may wait up to 1.5 seconds for the opening picture. The player retains a native path and an ordinary download for servers rejecting range requests.
-- At 500 kbps the lightest film and recording target about 380 kbps together, leaving some room for timing and transport overhead. That is a design budget. Link speed, device decoding and server latency all matter. When a link cannot sustain the film or a decoder is unavailable, 80 full-height prints follow the lyrics and interludes with dissolves. These are a fallback with limited motion. The motion preference takes precedence.
+- At 500 kbps the lightest film and recording target about 380 kbps together. Link speed, latency, decoder load and other requests all affect playback. On a movie outage the browser can render water, flocks, fish and the changing seal at the current song position over 80 full-height recovery illustrations. On a working stream this drawing surface is released and the movie takes over.
 
 ### Native player and interrupted connections
 

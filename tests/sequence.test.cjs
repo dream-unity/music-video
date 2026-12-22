@@ -53,16 +53,24 @@ test('every cue has a full 2904 by 1080 AVIF within the weak-link budget',()=>{
   }
 });
 
-function session({reduced=false,connection,decode}={}){
+function session({reduced=false,connection,decode,context,print}={}){
   let clock=0, now=0, delay=0, callback=null, displaying=null, observe;
   const downloads=[], song=Object.assign(new EventTarget(),{currentTime:0,paused:true});
-  const choice=Object.assign(new EventTarget(),{checked:false});
-  const frame={dataset:{frames:root+'frames/'},classList:new Set(),append(image){displaying=image;}};
+
+  let surface,render,raf=0;
+  const frame=Object.assign(new EventTarget(),{
+    dataset:{frames:root+'frames/'},classList:new Set(),
+    querySelector:()=>print,append(image){if(image!==surface)displaying=image;}
+  });
   frame.classList.contains=frame.classList.has;
   frame.classList.toggle=(name,enabled)=>enabled?frame.classList.add(name):frame.classList.delete(name);
   const home={hidden:false};
   const doc=Object.assign(new EventTarget(),{getElementById:()=>home});
-  const host={querySelector:q=>q==='.coast-frame'?frame:choice};
+  doc.createElement=name=>{
+    assert.equal(name,'canvas');
+    return surface={getContext:()=>context,setAttribute(){},remove(){surface=null;}};
+  };
+  const host={querySelector:q=>q==='.coast-frame'?frame:null};
   class Image {
     constructor(){this.decode=decode;}
     set src(value){downloads.push(this);this.url=value;}
@@ -78,12 +86,20 @@ function session({reduced=false,connection,decode}={}){
   const sequence=source.slice(source.indexOf('  function mountSequence(song)'),source.indexOf('  function mountViewing()'));
   vm.runInNewContext(sequence+'\nmountSequence(song)',{
     Image,MutationObserver,document:doc,host,song,lines,interludes,window,
+    ...(context===undefined?{}:{
+      requestAnimationFrame(cb){assert.ok(!render);render=cb;return ++raf;},
+      cancelAnimationFrame(){render=null;}
+    }),
     performance:{now:()=>now},
     setTimeout(fn,ms){assert.equal(callback,null);callback=fn;delay=ms;return ++clock;},
     clearTimeout(id){if(id===clock)callback=null;}
   });
-  return {song,home,choice,downloads,window,doc,
+  return {song,home,frame,downloads,window,doc,
     get current(){return displaying?.url;},
+    get surface(){return surface;},
+    get running(){return Boolean(render);},
+    sample(t){song.currentTime=t;const cb=render;render=null;cb?.();},
+    video(flag){frame.dataset.video=flag?'on':'off';frame.dispatchEvent(new Event('naturevideochange'));},
     get rippling(){return frame.classList.contains('rippling');},
     get phase(){return frame.dataset.phase;},
     get delay(){return callback?delay:0;},
@@ -125,7 +141,7 @@ test('the alternate sequence respects motion preferences and ends on the still',
   const s=session({reduced:true});
   s.play();s.tick(16);s.fire();assert.equal(s.downloads.length,0);
   assert.equal(s.rippling,false);
-  s.choice.checked=true;s.choice.dispatchEvent(new Event('change'));
+  s.frame.dataset.video='on';s.frame.dispatchEvent(new Event('naturevideochange'));
   assert.equal(s.rippling,false);
   s.fire();s.arrive();assert.match(s.current,/1312\.webp$/);
   assert.equal(s.rippling,true);
@@ -137,7 +153,7 @@ test('the alternate sequence respects motion preferences and ends on the still',
 test('no temporary lights or birds appear while the first movie frame is loading',()=>{
   const s=session();
   s.play();assert.equal(s.rippling,false);
-  assert.equal(s.delay,4500);
+  assert.equal(s.delay,1800);
   s.state('buffering');
   for(let i=0;i<=60;i++){
     s.tick(i/60);
@@ -192,13 +208,13 @@ test('only a visible playing recovery print can keep its effects',()=>{
 test('a progressing film gets priority and can reclaim bandwidth after a soft failure',()=>{
   const s=session();
   s.play();s.state('buffering');s.tick(8.9);
-  assert.equal(s.delay,16000);assert.equal(s.downloads.length,0);
+  assert.equal(s.delay,3200);assert.equal(s.downloads.length,0);
   s.state(null);s.arrive();
   assert.match(s.current,/870\.webp$/);
   s.tick(13.14);s.state('buffering');
   assert.equal(s.downloads.at(-1).cancelled,true);
   assert.match(s.current,/870\.webp$/);
-  assert.equal(s.delay,16000);
+  assert.equal(s.delay,3200);
   s.film(true);s.fire();
   assert.equal(s.current,undefined);assert.equal(s.downloads.length,2);
 });
@@ -430,4 +446,53 @@ test('old lean byte ranges cannot start inside a re-encoded frame',async()=>{
   assert.ok(!request.headers.has('range') && !request.headers.has('if-range'));
   assert.equal(await route(before+'?v=3',{headers:{Range:'bytes=77655-'}}),undefined);
   assert.equal(await route(prefix+active+'/lean/03.m4s'),undefined);
+});
+
+
+test('the inline shoreline animates from the song clock and releases its full-size surface',()=>{
+  const calls=[];
+  const context=new Proxy({}, {get:(_,key)=>(...args)=>calls.push([key,...args])});
+  const s=session({context,print:{complete:true,naturalWidth:2904},connection:{downlink:8}});
+  s.state('stills');s.play();
+  assert.equal(s.downloads.length,0);
+  s.sample(.08);
+  assert.deepEqual([s.surface.width,s.surface.height],[2904,1080]);
+  const count=calls.length;
+  s.sample(.08);
+  assert.equal(calls.length,count,'do not redraw a stuck song');
+  s.sample(.4);
+  assert.ok(calls.length>count && calls.some(([op])=>op==='bezierCurveTo'));
+  assert.ok(!calls.some(([op])=>['arc','ellipse','fill'].includes(op)),'no glow or bird');
+  s.tick(3.5);s.arrive();
+  assert.equal(s.current,undefined);
+  s.tick(4.25);
+  assert.match(s.current,/frames\/420\.webp$/);
+  s.sample(4.25);
+  assert.ok(calls.some(([op])=>op==='arc'));
+  s.sample(31);
+  assert.ok(calls.some(([op])=>op==='ellipse'));
+  s.pause();
+  assert.equal(s.running,false);
+  s.play();s.sample(31.1);
+  s.video(false);
+  assert.equal(s.running,false);
+  assert.equal(s.surface,null);
+  assert.equal(s.current,undefined);
+  assert.equal(s.song.paused,false);
+  s.video(true);s.sample(32);
+  assert.ok(s.surface);
+  s.film(true);
+  assert.equal(s.running,false);
+  assert.equal(s.surface,null);
+});
+
+test('no rendering context still leaves the CSS recovery sequence functional',()=>{
+  const s=session({context:null});
+  s.state('stills');s.play();s.sample(.6);
+  assert.equal(s.running,false);
+  assert.equal(s.surface,null);
+  s.seek(116);s.arrive();
+  assert.equal(s.rippling,true);
+  s.video(false);
+  assert.equal(s.rippling,false);
 });

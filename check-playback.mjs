@@ -40,6 +40,12 @@ async function exercise() {
   const available=el('#homepage-feature').getBoundingClientRect();
   if(Math.abs(rect.left-available.left)>.1 || Math.abs(rect.right-available.right)>.1 ||
     Math.abs(rect.height-rect.width*1080/2904)>.1) throw Error('Unexpected edge or aspect on the coast');
+  const toggle=el('.nature-video-toggle');
+  if (!toggle || toggle.getAttribute('aria-pressed')!=='true' || el('.nature-detail'))
+    throw Error('Automatic video or camera control unavailable');
+  // Let a preloaded first group settle before clicking. A B-frame lead
+  // must never start a loop of repeated opener requests.
+  await wait(400);
   const start=performance.now();
   let overlay=false;
   const watchOpening=()=>{
@@ -64,6 +70,19 @@ async function exercise() {
     if (Math.abs(v.getBoundingClientRect().width-rect.width)>.1 ||
         !frame.classList.contains('filming')) throw Error('Missing film or changed framing');
   };
+  checkFrame();
+  const openers=performance.getEntriesByType('resource').filter(e=>/\/00\.m4s(?:\?|$)/.test(e.name));
+  if (openers.length!==1) throw Error('Expected one opening transfer, saw '+openers.length);
+  const cursor=audio.currentTime;
+  toggle.click();
+  await until(()=>audio.currentTime>cursor+.3 && v.paused && !v.getAttribute('src'),'Release decoder');
+  if (frame.classList.contains('filming') || el('.coast-cue') || el('.coast-water') ||
+      toggle.getAttribute('aria-pressed')!=='false' || !picture.parentElement.classList.contains('printed'))
+    throw Error('Video off must leave the full cover visible');
+  toggle.click();
+  await until(()=>!v.paused && sync() && frame.classList.contains('filming'),'Resume at song time');
+  if (audio.paused || audio.currentTime<=cursor || toggle.getAttribute('aria-pressed')!=='true')
+    throw Error('Video switch reset audio');
   checkFrame();
   const jump=t=>{
     slider.value=t;
@@ -156,7 +175,11 @@ async function weakConnection(full,settle){
       drift.push(visible ? Math.abs(video.currentTime-audio.currentTime) : Infinity);
     }
     if(audio.currentTime>=23 && !decoded) {
-      if(!visible || video.paused || video.videoHeight!==1080 || video.videoWidth<1920) throw Error('No HD motion at 0:23');
+      if(!visible || video.paused || video.videoHeight!==1080 || video.videoWidth<1920) throw Error('No HD motion at 0:23 '+JSON.stringify({
+        firstAudio,firstMotion,waits,audio:audio.currentTime,video:video?.currentTime,
+        ready:video?.readyState,paused:video?.paused,stream:frame.dataset.stream,
+        ranges:Array.from({length:video?.buffered.length||0},(_,i)=>[video.buffered.start(i),video.buffered.end(i)])
+      }));
       decoded=video.getVideoPlaybackQuality().totalVideoFrames;
     }
   }
@@ -217,7 +240,7 @@ async function check(width){
       return;
     }
     const file=path==='/'?'index.html':path.slice(1);
-    if(!/^(?:music-video\/(?:player\.js$|assets\/)|assets\/|src\/|index\.html$|styles\.css$|icon\.svg$|manifest\.webmanifest$)/.test(file) ||
+    if(!/^(?:music-video\/(?:player\.js$|stream\/|assets\/)|assets\/|src\/|index\.html$|styles\.css$|icon\.svg$|manifest\.webmanifest$)/.test(file) ||
        !/^[a-z0-9._/-]+$/i.test(file)||file.includes('..'))return res.writeHead(404).end();
     let bytes;
     try{bytes=readFileSync(new URL('../'+file,import.meta.url))}catch{return res.writeHead(404).end()}
