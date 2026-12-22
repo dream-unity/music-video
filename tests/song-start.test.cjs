@@ -505,7 +505,7 @@ test('an AAC-capable device retains the playhead when every MP3 fails',()=>{
   p.tap();p.metadata();p.playing();
   p.audio.currentTime = 58.6;
   p.fail();p.fail();
-  assert.equal(p.audio.src,'music-video/stream/true-nature-7986d01885e0.mp4');
+  assert.equal(p.audio.src,'music-video/stream/true-nature-6e3253c8bd87.mp4');
   p.metadata();p.playing();
   assert.equal(p.audio.currentTime,58.6);
   assert.equal(p.error.textContent,'');
@@ -522,7 +522,7 @@ test('a confirmed missing recording tries native AAC without waiting for MP3 ret
   p.tap();p.fail();p.fail();
   p.downloads[0].finish(404);
   await settle();
-  assert.equal(p.audio.src,'music-video/stream/true-nature-7986d01885e0.mp4');
+  assert.equal(p.audio.src,'music-video/stream/true-nature-6e3253c8bd87.mp4');
   assert.equal(p.downloads.length,1);
   p.metadata();p.playing();
   p.tick(1000);

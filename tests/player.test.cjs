@@ -250,7 +250,7 @@ test('an early play cancels a partial print until pause, end or a buffered film'
 
 const movieCode = mount('Film');
 const duration=8300/30;
-const filmPath='assets/film/7986d01885e0/';
+const filmPath='assets/film/6e3253c8bd87/';
 const filmRoot='music-video/'+filmPath;
 const leanPlaylist=filmRoot+'lean/index.m3u8?v=2';
 const adaptivePlaylist=filmRoot+'adaptive.m3u8';
@@ -1583,7 +1583,7 @@ test('a stale slow-network hint still starts the light HD film without a connect
   assert.equal(c.videos[0].currentTime,26.05);
 });
 
-const directMovie='music-video/stream/true-nature-7986d01885e0.mp4';
+const directMovie='music-video/stream/true-nature-6e3253c8bd87.mp4';
 test('a native MP4 decoder alone can play and seek on the current lyric',async()=>{
   const c=camera({paused:false,t:30,hls:false,mp4:true});
   assert.deepEqual(c.requests,[directMovie]);

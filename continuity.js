@@ -2,7 +2,7 @@
 // configuration and seek offsets. Bridge only its same-origin film paths.
 // The active player, navigation, audio and other applications pass through.
 (() => {
-  const active = '7986d01885e0';
+  const active = '6e3253c8bd87';
   const retired = /^\/music-video\/assets\/film\/(c5edf6a42778|e01fb26f3e11|b2fa161b098f|5205d83962ea|9a76a60ea801)\/(adaptive\.m3u8|frames\/(?:0|[1-9]\d{0,4})\.webp|stills\/(?:0|[1-9]\d{0,4})\.avif|(?:wide|small|flow|lean)\/(?:index\.m3u8|start\.mp4|init\.mp4|(?:[0-3]\d|4[0-6])\.m4s))$/;
   const root = '/music-video/assets/film/' + active + '/';
   // The host also bridges cached, pre-split pages to this release.
