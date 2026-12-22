@@ -1677,3 +1677,61 @@ test('a cold 30 fps seek uses the exact key and keeps one decoder when ranges ar
     assert.equal(c.requestedRanges.length,1);
   }
 });
+
+test('persistent mobile drift is corrected once when the decoder ignores rate changes',async()=>{
+  const c=camera({paused:false,t:4});
+  c.loaded();c.decoded();
+  await new Promise(setImmediate);
+  const v=c.videos[0];
+  c.audio.currentTime+=.31;
+  for(let i=0;i<34;i++){
+    if(c.seeks.length===1)v.playbackRate=1;
+    c.advance(.25);
+    if(v.seeking){
+      c.advance(.135);
+      c.decoded();
+    }
+  }
+  assert.equal(c.seeks.length,2);
+  assert.equal(v.playbackRate,1);
+  assert.ok(Math.abs(v.currentTime-c.audio.currentTime)<.1);
+  assert.equal(c.audio.playbackRate,1);
+  assert.equal(c.videos.length,1);
+});
+
+test('a temporary decoder slowdown can return to 30 fps after clean frames and real headroom',async()=>{
+  for(const laboured of [false,true]){
+    let c,frames=0,drops=0;
+    c=camera({mse:true,paused:false,width:375,hold:async path=>{
+      if(c && path.includes('/flow/'))c.advance(.09);
+    }});
+    const v=c.videos[0];
+    v.getVideoPlaybackQuality=()=>({totalVideoFrames:frames,droppedVideoFrames:drops});
+    await new Promise(setImmediate);
+    for(let i=0;i<54;i++){
+      frames+=27;
+      if(laboured || i===1 || i===2)drops+=5;
+      c.advance(1.8);
+      await new Promise(setImmediate);
+    }
+    const low=c.requests.findIndex(path=>path.includes('/flow/'));
+    assert.ok(low>0);
+    assert.equal(c.requests.slice(low+1).some(path=>path.includes('/small/')),!laboured);
+    assert.equal(c.videos.length,1);
+    assert.deepEqual(c.seeks,[]);
+  }
+});
+
+test('a mobile decoder returning a timestamp past the film recovers on the same song clock',async()=>{
+  const c=camera({paused:false,t:19,mp4:true});
+  c.loaded();c.decoded();
+  const v=c.videos[0];
+  await new Promise(setImmediate);
+  c.skip(270.25);
+  v.currentTime=279.15;
+  c.decoded();
+  assert.equal(c.requests.at(-1),directMovie);
+  c.loaded();c.decoded();
+  assert.equal(v.currentTime,270.25);
+  assert.ok(c.classes.has('filming') && !c.audio.paused && !v.paused);
+});

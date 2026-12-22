@@ -1254,7 +1254,7 @@ html.nature-open {overflow:hidden}
     const light = size => size==='lean' || size==='flow';
     const supported = type => window.MediaSource?.isTypeSupported?.(type);
     const wideSupported = !window.MediaSource || supported(codec.wide);
-    let weakDecoder=false, halfRate=false;
+    let weakDecoder=false, halfRate=false, rateTrial=false, deviceLimit=false;
     const preferWide = () => wideSupported && !weakDecoder && !limited &&
       (innerWidth>=900 || (innerWidth>=680 && innerWidth*(window.devicePixelRatio||1)>=1360));
     let small=!preferWide(), blocked=false, denied=false;
@@ -1270,7 +1270,7 @@ html.nature-open {overflow:hidden}
           query(codec.wide,2904,5200000),query(codec.small,1920,2700000)
         ]);
         if (compact.supported && !compact.smooth && (!wide.supported || !wide.smooth)) {
-          halfRate=true;
+          halfRate=deviceLimit=true;
           weakDecoder=true;
           refreshBudget();
         } else if (compact.supported && (!wide.supported || (!wide.smooth && compact.smooth) ||
@@ -1324,6 +1324,9 @@ html.nature-open {overflow:hidden}
       trimRate(spent-(job.target-job.start));
     }
     function trimRate(drift) {
+      // Some decoders flush frames on every rate change. Once confirmed
+      // by persistent drift, keep this track on the recording's speed.
+      if (track?.fixedSpeed) return;
       const speed=audio.playbackRate || 1;
       const limit=Math.abs(drift) > .115 ? .14 : .08;
       const rate=speed+(Math.abs(drift)<.025?0:Math.max(-limit,Math.min(limit,drift*1.17)));
@@ -1347,6 +1350,8 @@ html.nature-open {overflow:hidden}
         track.quality=null;
         track.holdSince=0;
         track.frozenAt=null;
+        track.skew=null;
+        track.clean=null;
       }
       if (film && !film.paused) film.pause();
       if (reset) frame.classList.remove('filming','first-swell');
@@ -1407,6 +1412,7 @@ html.nature-open {overflow:hidden}
       s.slow=0;
       s.quality=null;
       s.dropWindows=0;
+      s.clean=null;
       s.changedAt=performance.now();
       fill(s);
       return true;
@@ -1653,7 +1659,21 @@ html.nature-open {overflow:hidden}
           const took=now-began, rate=took>20?total/took:0;
           const floor=s.size==='lean'?185:480;
           s.fast=rate>floor ? s.fast+1 : 0;
-          if (s.fast>=3 && !limited && (!halfRate || s.size==='lean') && now-s.changedAt>6500 && contains(b.buffered,position()+9) &&
+          const promote=s.fast>=3 && !limited && now-s.changedAt>6500 && contains(b.buffered,position()+9);
+          // A burst of CPU pressure must not lock a capable phone at
+          // 15 fps for the whole song. With both bandwidth and a clean
+          // decode window, try 30 fps once. Respect reported chip limits.
+          if (s.size==='flow' && halfRate && !deviceLimit && !rateTrial &&
+              film.getVideoPlaybackQuality && !film.seeking && film.readyState>=3) {
+            const q=film.getVideoPlaybackQuality(), prev=s.clean;
+            if (!prev || q.droppedVideoFrames-prev.dropped>2 || q.totalVideoFrames<prev.frames) {
+              s.clean={at:now,frames:q.totalVideoFrames,dropped:q.droppedVideoFrames};
+            } else if (promote && now-prev.at>=23000 && q.totalVideoFrames-prev.frames>=320) {
+              rateTrial=true;
+              halfRate=false;
+            }
+          }
+          if (promote && (!halfRate || s.size==='lean') &&
               selectSize(s,s.size==='lean'?'flow':'small')) return;
           if (s.size==='flow' && rate && rate<128 && !contains(b.buffered,position()+5) &&
               selectSize(s,'lean')) return;
@@ -1888,6 +1908,10 @@ html.nature-open {overflow:hidden}
         openStream();if(track?.native && animate()) run();return;
       }
       const t=position(), s=track;
+      // A few decoders report an impossible timestamp after a distant
+      // scrub. Rejoin immediately instead of waiting for a frozen clock.
+      if (!s.direct && film.readyState && !film.seeking && film.currentTime>duration+.5 &&
+          !offline && direct(s)) return;
       if (!s.native) {
         if (!s.buffer) {
           if (animate() && performance.now()-s.changedAt>5000) fallback(s);
@@ -2060,10 +2084,30 @@ html.nature-open {overflow:hidden}
       s.lastTime=film.currentTime;
       if (now-s.changedAt>4500) restarts=0;
       checkFrames(s,now);
-      if (Math.abs(drift)>.55 && now-lastJump>2400) {
+      // Some mobile decoders accept a playbackRate change but advance
+      // at 1x after a scrub. Give continuous trimming at least a second.
+      // Correct a persistent offset only if it has failed to close, with
+      // the destination already decoded. Avoid repeated long GOP seeks.
+      const gap=Math.abs(drift);
+      if (gap<(s.fixedSpeed && drift>0 ? .095 : .18) || film.readyState<3 || film.seeking || position()>duration-.6 ||
+          !contains(film.buffered,position()+.32)) s.skew=null;
+      else if (!s.skew || gap<s.skew.gap-.045 || Math.sign(drift)!==s.skew.sign)
+        s.skew={at:now,gap,sign:Math.sign(drift)};
+      const stuck=s.skew && now-s.skew.at>1250 && now-lastJump>2400 &&
+        now-(s.correctedAt??-Infinity)>3400;
+      if ((stuck && gap<=.55) || (gap>.55 && now-lastJump>2400)) {
+        if (stuck && gap<=.55) {
+          s.fixedSpeed=true;
+          s.correctedAt=now;
+          film.playbackRate=audio.playbackRate||1;
+        }
+        s.skew=null;
         lastJump=now;
         s.quality=null;
-        film.currentTime=position();
+        // Compensate for decoder startup only on a decoder which failed to
+        // adjust its rate. The song and all paused seeks remain exact.
+        const offset=s.fixedSpeed && contains(film.buffered,position()+.32) ? .135 : 0;
+        film.currentTime=Math.min(duration-1/fps,position()+offset);
         return;
       }
       if (film.readyState<3 || now-lastTrim<180) return;
