@@ -532,7 +532,7 @@ test('an AAC-capable device retains the playhead when every MP3 fails',()=>{
   p.tap();p.metadata();p.playing();
   p.audio.currentTime = 58.6;
   p.fail();p.fail();
-  assert.equal(p.audio.src,'music-video/stream/true-nature-6e3253c8bd87.mp4');
+  assert.equal(p.audio.src,'music-video/stream/true-nature.m4a');
   p.metadata();p.playing();
   assert.equal(p.audio.currentTime,58.6);
   assert.equal(p.error.textContent,'');
@@ -549,7 +549,7 @@ test('a confirmed missing recording tries native AAC without waiting for MP3 ret
   p.tap();p.fail();p.fail();
   p.downloads[0].finish(404);
   await settle();
-  assert.equal(p.audio.src,'music-video/stream/true-nature-6e3253c8bd87.mp4');
+  assert.equal(p.audio.src,'music-video/stream/true-nature.m4a');
   assert.equal(p.downloads.length,1);
   p.metadata();p.playing();
   p.tick(1000);
@@ -1318,40 +1318,16 @@ test('a decoder discarding negative timestamps reuses the opening once after met
   }
 });
 
-test('video off skips or immediately releases film readiness, including the next audio range', async () => {
-  for (const initial of [true,false]) {
-    const frame = {dataset:{stream:'buffering',video:initial ? 'off' : 'on'}};
-    const p = await pacedPlayer(frame);
+test('the first packet reaches the decoder without waiting for artwork or animation', async () => {
+  for (const video of ['on','off']) {
+    const frame={dataset:{stream:'buffering',video}};
+    const p=await pacedPlayer(frame);
     answerRange(p);
     await settle();
-    if (!initial) {
-      assert.equal(p.decoder.received,0);
-      frame.dataset.video='off';
-      frame.notify('data-video');
-      await settle();
-    }
     assert.equal(frame.notify,undefined);
     assert.equal(p.decoder.received,49152);
-    p.metadata();
-    p.playing();
-    p.audio.currentTime=.75;
-    fire(p.audio,'timeupdate');
-    assert.equal(p.downloads.length,2);
     p.tap();
   }
-});
-
-test('the film readiness window includes time already spent waiting for the audio', async () => {
-  const p = await pacedPlayer({dataset:{stream:'buffering'}});
-  p.tick(1100);
-  answerRange(p);
-  await settle();
-  p.tick(399);
-  await settle();
-  assert.equal(p.decoder.received,0);
-  p.tick(1);
-  await settle();
-  assert.equal(p.decoder.received,49152);
 });
 
 test('a pause before the first seek packet cancels the old request and keeps the selected passage', async () => {
@@ -1371,46 +1347,13 @@ test('a pause before the first seek packet cancels the old request and keeps the
   assert.equal(p.downloads[1].options.headers.Range,p.downloads[0].options.headers.Range);
 });
 
-test('first audio batch waits only for an active film and releases on ready, timeout, hide or pause', async () => {
-  for (const outcome of ['ready','limit','hide','cancel','not requested']) {
-    const frame = {dataset:{stream:outcome==='not requested'?'':'buffering'}};
-    const p = await pacedPlayer(frame);
-    let packets;
-    answerRange(p,new ReadableStream({start(controller) { packets = controller; }}));
-    packets.enqueue(new Uint8Array(16384));
-    await settle();
-    if (outcome !== 'not requested') {
-      p.tick(1499);
-      await settle();
-      assert.equal(p.decoder.received,0);
-      if (outcome === 'ready') { frame.dataset.buffered='ready'; frame.notify(); }
-      if (outcome === 'limit') p.tick(1);
-      if (outcome === 'hide') p.visibility(true);
-      if (outcome === 'cancel') p.tap();
-      await settle();
-    }
-    assert.equal(frame.notify,undefined);
-    assert.equal(p.decoder.received,outcome==='cancel'?0:16384);
-    if (outcome==='cancel') {
-      assert.ok(p.downloads[0].options.signal.aborted);
-      assert.equal(p.audio.paused,true);
-      assert.equal(p.requests.length,1);
-      assert.equal(p.error.textContent,'');
-      p.tap();
-      await settle();
-      assert.equal(p.downloads.length,2);
-    }
-    p.tap();
-  }
-});
-
 test('low bandwidth ranges pace the complete MP3 to the real clock, with no fetches during pause', async () => {
   const p = await pacedPlayer();
   answerRange(p);
   await settle();
   p.metadata();
   p.playing();
-  assert.equal(p.downloads.length,1,'leave bandwidth free for the opening film');
+  assert.equal(p.downloads.length,1,'do not fetch a second range before the first starts');
   p.tap();
   p.tick(30000);
   assert.equal(p.downloads.length,1);
@@ -1469,7 +1412,7 @@ test('a distant waveform seek stays paced with frame-aligned preroll and no down
     p.audio.buffered={length:1,start:()=>frame*.024,end:()=>frame*.024+4.9};
     answerRange(p,null,null,start);
     await settle();
-    assert.equal(p.downloads.length,requested+1,'unnecessary requests would compete with film seeks');
+    assert.equal(p.downloads.length,requested+1,'avoid requesting buffered audio again');
     assert.deepEqual(p.revoked,[]);
   }
 });
@@ -1700,16 +1643,13 @@ test('the 128 kbps recording has a verified index and paced ranges on measured W
   assert.ok(!p.audio.paused);
 });
 
-test('the first recording range leaves room for the second keyframe before refilling',async()=>{
-  const p=await pacedPlayer({dataset:{stream:'buffering',buffered:'ready'}});
+test('a short audio reserve starts refilling without waiting for a video keyframe',async()=>{
+  const p=await pacedPlayer({dataset:{stream:'buffering'}});
   await answerRange(p);
   await settle();
   p.metadata();
   p.playing();
   p.audio.currentTime=.75;
-  fire(p.audio,'timeupdate');
-  assert.equal(p.downloads.length,1);
-  p.audio.currentTime=2.1;
   fire(p.audio,'timeupdate');
   assert.equal(p.downloads[1].options.headers.Range,'bytes=49152-114687');
   p.tap();

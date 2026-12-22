@@ -1,4 +1,4 @@
-// Smoke-test real MP3 and H.264 decoding in Chrome without installing packages.
+// Smoke-test real MP3 playback and real-time drawing in Chrome without installing packages.
 // Serve the homepage on loopback only. Nothing is added to the deployed page.
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
@@ -9,113 +9,104 @@ import {tmpdir} from 'node:os';
 import {join,extname} from 'node:path';
 import {once} from 'node:events';
 
-async function exercise() {
-  if (document.readyState === 'loading') {
-    await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}));
-  }
+async function exercise(full,settle,slow) {
+  if (document.readyState==='loading')
+    await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
   const el=s=>document.querySelector(s);
   const audio=el('#site-song'), play=el('.nature-play'), slider=el('.nature-track input');
+  const frame=el('.coast-frame'), picture=el('.coast-print'), toggle=el('.nature-video-toggle');
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const until=async (fn,label)=>{
-    for(let i=0;i<220;i++){ if(fn())return; await wait(50); }
-    const v=el('video');
-    throw Error([label,audio?.currentTime,audio?.readyState,v?.currentTime,v?.readyState,
-      v?.error?.message,el('.nature-error')?.textContent].join(' '));
+    for(let i=0;i<300;i++){if(fn())return; await wait(50);}
+    throw Error([label,audio?.currentTime,audio?.readyState,el('.nature-error')?.textContent].join(' '));
   };
-  const click=()=>{
-    const r=play.getBoundingClientRect();
-    const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+  if (!audio || !play || !slider || !picture || !toggle || !frame) throw Error('Incomplete feature');
+  if (toggle.getAttribute('aria-pressed')!=='true') throw Error('Unexpected video preference');
+  const hosted=url=>new URL(url,location.href).pathname.startsWith('/music-video/');
+  if (![picture.src,audio.dataset.stream,audio.dataset.src].every(hosted)) throw Error('Wrong asset path');
+  const rect=frame.getBoundingClientRect(), container=el('#homepage-feature').getBoundingClientRect();
+  if (Math.abs(rect.left-container.left)>.2 || Math.abs(rect.right-container.right)>.2 ||
+      Math.abs(rect.height-rect.width*1080/2904)>.2) throw Error('Unexpected crop or aspect ratio');
+  function click(){
+    const box=play.getBoundingClientRect(), hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);
     if (!hit || !play.contains(hit)) throw Error('Playback target covered');
     hit.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  }
+  function jump(t) {
+    slider.value=t;
+    for(const type of ['input','change'])slider.dispatchEvent(new Event(type,{bubbles:true}));
+  }
+  function noFilm() {
+    const old=performance.getEntriesByType('resource').filter(row=>hosted(row.name)&&
+      /\/(?:film|frames|stills)\/|\.(?:m3u8|m4s|mp4)(?:\?|$)/.test(row.name));
+    if (el('video') || old.length || el('.coast-veil')) throw Error('Retired video path active');
+  }
+  const original=CanvasRenderingContext2D.prototype.clearRect;
+  const counts={}; let firstAudio, firstMotion, previous, maxGap=0, lastTime=-1, waits=0;
+  CanvasRenderingContext2D.prototype.clearRect=function(...args){
+    const name=this.canvas.className;
+    counts[name]=(counts[name]||0)+1;
+    if (name==='coast-sea' && audio.currentTime>0) {
+      const now=performance.now();
+      firstMotion??=now-start;
+      if (previous!=null) maxGap=Math.max(maxGap,now-previous);
+      previous=now;
+      lastTime=audio.currentTime;
+    }
+    return original.apply(this,args);
   };
   play.scrollIntoView({block:'center'});
-  if (!audio || !play || !slider || !el('.coast-print')) throw Error('Incomplete homepage feature');
-  const hosted = url => new URL(url,location.href).pathname.startsWith('/music-video/');
-  if (![el('.coast-print').src,audio.dataset.stream,audio.dataset.src].every(hosted)) throw Error('Wrong asset path');
-  const picture=el('.coast-print');
-  await until(()=>picture.complete && picture.parentElement.classList.contains('printed'),'Decode print');
-  if(picture.naturalWidth!==2904 || picture.naturalHeight!==1080) throw Error('Low-resolution print');
-  const frame=el('.coast-frame');
-  const rect=frame.getBoundingClientRect();
-  const available=el('#homepage-feature').getBoundingClientRect();
-  if(Math.abs(rect.left-available.left)>.1 || Math.abs(rect.right-available.right)>.1 ||
-    Math.abs(rect.height-rect.width*1080/2904)>.1) throw Error('Unexpected edge or aspect on the coast');
-  const toggle=el('.nature-video-toggle');
-  if (!toggle || toggle.getAttribute('aria-pressed')!=='true' || el('.nature-detail'))
-    throw Error('Automatic video or camera control unavailable');
-  // Let a preloaded first group settle before clicking. A B-frame lead
-  // must never start a loop of repeated opener requests.
-  await wait(400);
+  if (settle) await wait(settle);
   const start=performance.now();
-  let overlay=false;
-  const watchOpening=()=>{
-    if(audio.currentTime>1)return;
-    overlay ||= frame.classList.contains('rippling') ||
-      getComputedStyle(frame,'::before').content!=='none' ||
-      getComputedStyle(el('.coast-paper'),'::after').content!=='none' ||
-      getComputedStyle(el('.coast-veil')).display!=='none';
-    requestAnimationFrame(watchOpening);
-  };
+  audio.addEventListener('playing',()=>{firstAudio??=performance.now()-start});
+  audio.addEventListener('waiting',()=>{if(firstAudio!=null && !audio.seeking) waits++});
   click();
-  watchOpening();
-  await until(()=>audio.currentTime>0,'Start audio');
-  const firstAudio=Math.round(performance.now()-start);
-  const sync=()=>v.readyState>=2&&!v.seeking&&Math.abs(v.currentTime-audio.currentTime)<.5;
-  await until(()=>el('video')?.currentTime>0,'First moving frame');
-  const v=el('video'),firstMotion=Math.round(performance.now()-start);
-  await until(()=>audio.currentTime>3&&sync()&&!v.paused,'First boundary');
-  if(overlay) throw Error('Extra light or birds on the opening print');
-  const checkFrame=()=>{
-    if (v.videoHeight!==1080 || v.videoWidth<1920) throw Error('Unexpected video resolution');
-    if (Math.abs(v.getBoundingClientRect().width-rect.width)>.1 ||
-        !frame.classList.contains('filming')) throw Error('Missing film or changed framing');
-  };
-  checkFrame();
-  const openers=performance.getEntriesByType('resource').filter(e=>/\/00\.m4s(?:\?|$)/.test(e.name));
-  if (openers.length!==1) throw Error('Expected one opening transfer, saw '+openers.length);
-  const cursor=audio.currentTime;
+  await until(()=>audio.currentTime>0 && firstMotion!=null,'Start audio and water');
+  await until(()=>picture.parentElement.classList.contains('printed'),'Full print');
+  const printAt=Math.round(performance.now()-start);
+  if (picture.naturalWidth!==2904 || picture.naturalHeight!==1080) throw Error('Low resolution');
+  if (full) {
+    while(!audio.ended && performance.now()-start<300000) await wait(200);
+    if (!audio.ended || audio.currentTime<276.5) throw Error('Early end');
+  } else {
+    await until(()=>audio.currentTime>2.5 && counts['coast-sky']>10 && counts['coast-falls']>10,'Moving layers');
+    if (slow) {
+      while (audio.currentTime<24 && performance.now()-start<40000) await wait(100);
+      if (audio.currentTime<24) throw Error('Stalled before 24s');
+    }
+  }
+  noFilm();
+  if (waits || Math.abs(firstMotion-firstAudio)>500 || Math.abs(audio.currentTime-lastTime)>.35)
+    throw Error('Interruption '+JSON.stringify({firstAudio,firstMotion,lastTime,waits,maxGap}));
+  const result={width:innerWidth,firstAudio:Math.round(firstAudio),firstMotion:Math.round(firstMotion),
+    printAt,seconds:audio.currentTime,paints:{...counts},maxGap:Math.round(maxGap),waits};
+  if (slow) return result;
+  const before=audio.currentTime;
   toggle.click();
-  await until(()=>audio.currentTime>cursor+.3 && v.paused && !v.getAttribute('src'),'Release decoder');
-  if (frame.classList.contains('filming') || el('.coast-cue') || el('.coast-water') ||
-      toggle.getAttribute('aria-pressed')!=='false' || !picture.parentElement.classList.contains('printed'))
-    throw Error('Video off must leave the full cover visible');
+  await until(()=>audio.currentTime>before+.3 && !el('.coast-motion'),'Release layers');
+  if (toggle.getAttribute('aria-pressed')!=='false' || !picture.parentElement.classList.contains('printed'))
+    throw Error('Lost picture when disabled');
   toggle.click();
-  await until(()=>!v.paused && sync() && frame.classList.contains('filming'),'Resume at song time');
-  if (audio.paused || audio.currentTime<=cursor || toggle.getAttribute('aria-pressed')!=='true')
-    throw Error('Video switch reset audio');
-  checkFrame();
-  const jump=t=>{
-    slider.value=t;
-    slider.dispatchEvent(new Event('input',{bubbles:true}));
-    slider.dispatchEvent(new Event('change',{bubbles:true}));
-  };
-  jump(22.8);
-  await until(()=>audio.currentTime>24.5&&sync()&&!v.paused,'Old handoff point');
+  const sync=()=>!audio.seeking && Math.abs(lastTime-audio.currentTime)<.15 &&
+    frame.querySelectorAll('canvas').length===3;
+  await until(sync,'Resume at current song position');
   click();
-  await until(()=>audio.paused&&v.paused,'Pause');
+  await until(()=>audio.paused && sync(),'Pause');
+  const paused=counts['coast-sea'];
+  await wait(250);
+  if (counts['coast-sea']>paused+1) throw Error('Drawing while paused');
   el('.nature-cc').click();
-  for (const [time,text] of [[21,'Salt on the wooden rail'],[26,'Rain in the cane']]) {
+  for (const [time,text] of [[21,'Salt on the wooden rail'],[26,'Rain in the cane'],[117.8,'Watching shadows pass']]) {
     jump(time);
     await until(()=>Math.abs(audio.currentTime-time)<.1 && sync() &&
-      el('.nature-lyric').textContent===text && frame.classList.contains('filming'),'Caption and video at '+time);
-    checkFrame();
+      el('.nature-lyric').textContent===text,'Caption and water at '+time);
   }
   el('.nature-cc').click();
-  jump(276.6);
-  await until(()=>audio.currentTime>276.5 && v.currentTime>276.4 && sync(),'Final paused frame');
-  jump(114);
-  await until(()=>Math.abs(audio.currentTime-114)<.1&&sync(),'Paused seek');
   click();
-  await until(()=>audio.currentTime>114.6&&sync()&&!v.paused,'Resume');
-  jump(26);
-  await wait(30);
-  jump(269);
-  await until(()=>audio.currentTime>269.6&&sync()&&!v.paused,'Scrub through film');
-  if(el('video')!==v||document.querySelectorAll('video').length!==1)throw Error('Decoder replaced');
-  if (!performance.getEntriesByType('resource').some(e=>hosted(e.name) && /\.m4s$/.test(e.name))) throw Error('Missing video segments');
-  const quality=v.getVideoPlaybackQuality();
+  jump(26);await wait(30);jump(269);
+  await until(()=>audio.currentTime>269.6 && sync() && !audio.paused,'Seek to final phrase');
   click();
-  await until(()=>audio.paused&&v.paused,'Second pause');
+  await until(()=>audio.paused,'Second pause');
   for (const link of document.querySelectorAll('a[data-level]')) {
     link.click();
     await until(()=>!el('#view-practice').hidden&&el('#view-practice [data-pick-shape]'),'Open '+link.dataset.level);
@@ -123,76 +114,13 @@ async function exercise() {
     await until(()=>!el('#view-journey').hidden,'Return to levels');
   }
   if (audio!==el('#site-song') || document.querySelectorAll('audio#site-song').length!==1) throw Error('Player replaced');
-  return {width:innerWidth,firstAudio,firstMotion,frames:quality.totalVideoFrames,dropped:quality.droppedVideoFrames};
+  noFilm();
+  return result;
 }
 
-// Optional cold-start regression for the 0:23 tablet failure. One shared
-// downstream budget for the complete document, artwork, audio and movie.
-// Use the real decoder, without a browser extension or requests off the host.
 const slow=process.argv.includes('--slow');
 const full=slow && process.argv.includes('--full');
-const settle=slow && process.argv.includes('--delayed') ? 3000 : 0;
-async function weakConnection(full,settle){
-  if(document.readyState==='loading') await new Promise(resolve=>
-    document.addEventListener('DOMContentLoaded',resolve,{once:true}));
-  const q=selector=>document.querySelector(selector);
-  const audio=q('#site-song'), button=q('.nature-play'), frame=q('.coast-frame');
-  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  if(settle) await wait(settle);
-  const began=performance.now();
-  let firstAudio,firstMotion,stalls=0,drift=[],decoded=0;
-  let lastClock=-1,stillSince=0,longestFreeze=0;
-  audio.addEventListener('playing',()=>{firstAudio??=performance.now()-began;});
-  const waits=[];
-  audio.addEventListener('waiting',()=>{
-    if(firstAudio==null)return;
-    stalls++;
-    const ranges=audio.buffered;
-    waits.push({at:audio.currentTime,through:ranges.length?ranges.end(ranges.length-1):0,
-      seeking:audio.seeking,state:audio.readyState});
-  });
-  button.dispatchEvent(new Event('pointerdown',{bubbles:true}));
-  button.click();
-  while(full ? !audio.ended : audio.currentTime<24){
-    await wait(100);
-    const now=performance.now()-began;
-    const video=q('video');
-    if(audio.currentTime<=1 && (frame.classList.contains('rippling') || frame.dataset.phase ||
-        getComputedStyle(q('.coast-veil')).display!=='none'))
-      throw Error('Unexpected recovery effect during the opening');
-    const visible=frame.classList.contains('filming') && video?.readyState>=2;
-    if(visible && !video.paused) firstMotion??=now;
-    if(now>6000 && (!firstAudio || !firstMotion)) throw Error('Cold start: '+[firstAudio,firstMotion]);
-    if(now>(full?290000:35000) || audio.error || video?.error) throw Error('Playback interrupted at '+audio.currentTime);
-    if(audio.ended)break;
-    if(audio.currentTime>1) {
-      if(visible && (video.videoHeight!==1080 || video.videoWidth<1920)) throw Error('HD lost at '+audio.currentTime);
-      const moving=visible && !video.paused && video.currentTime>lastClock;
-      if(moving) stillSince=0;
-      else if(!stillSince) stillSince=now;
-      else longestFreeze=Math.max(longestFreeze,now-stillSince);
-      lastClock=video?.currentTime??-1;
-      drift.push(visible ? Math.abs(video.currentTime-audio.currentTime) : Infinity);
-    }
-    if(audio.currentTime>=23 && !decoded) {
-      if(!visible || video.paused || video.videoHeight!==1080 || video.videoWidth<1920) throw Error('No HD motion at 0:23 '+JSON.stringify({
-        firstAudio,firstMotion,waits,audio:audio.currentTime,video:video?.currentTime,
-        ready:video?.readyState,paused:video?.paused,stream:frame.dataset.stream,
-        ranges:Array.from({length:video?.buffered.length||0},(_,i)=>[video.buffered.start(i),video.buffered.end(i)])
-      }));
-      decoded=video.getVideoPlaybackQuality().totalVideoFrames;
-    }
-  }
-  if(full){
-    if(!audio.ended || audio.currentTime<276.5)throw Error('Early end at '+audio.currentTime);
-  }else button.click();
-  const p95=drift.sort((a,b)=>a-b)[Math.floor(.95*drift.length)];
-  const report={kbps:500,latencyMs:350,audioMs:Math.round(firstAudio),videoMs:Math.round(firstMotion),
-    settle,seconds:audio.currentTime,freezeMs:Math.round(longestFreeze),decodedAt23:decoded,stalls,waits,p95DriftMs:Math.round(1000*p95)};
-  if(stalls || longestFreeze>350 || decoded<280 || p95>.15 || Math.abs(firstMotion-firstAudio)>500)
-    throw Error(JSON.stringify(report));
-  return report;
-}
+const settle=slow && process.argv.includes('--delayed')?3000:0;
 
 // Hold headers for one round trip, then share about 62,500 bytes/s across
 // all current sockets. Never count cancelled image requests as active.
@@ -224,7 +152,7 @@ function metered(){
 }
 
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.avif':'image/avif',
-  '.svg':'image/svg+xml','.mp3':'audio/mpeg','.m3u8':'application/vnd.apple.mpegurl','.m4s':'video/iso.segment','.mp4':'video/mp4','.webmanifest':'application/manifest+json'};
+  '.svg':'image/svg+xml','.mp3':'audio/mpeg','.m4a':'audio/mp4','.webmanifest':'application/manifest+json'};
 async function check(width){
   const profile=mkdtempSync(join(tmpdir(),'poi-chrome-'));
   let finish,fail,timer,chrome;
@@ -245,7 +173,7 @@ async function check(width){
     let bytes;
     try{bytes=readFileSync(new URL('../'+file,import.meta.url))}catch{return res.writeHead(404).end()}
     if(file==='index.html') bytes=Buffer.from(bytes.toString().replace('</body>',()=>`<script>
-      (${(slow?weakConnection:exercise).toString()})(${full},${settle}).then(
+      (${exercise.toString()})(${full},${settle},${slow}).then(
         result=>fetch('/report?result='+encodeURIComponent(JSON.stringify(result))),
         error=>fetch('/report?error='+encodeURIComponent(error.message+' '+error.stack))
       );</script></body>`));

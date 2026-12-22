@@ -16,36 +16,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check player syntax and test all four streams
+      - name: Check audio, artwork, lyric cues and the animation clock
         run: |
           node --check player.js
           node --test tests/*.test.cjs
-  renderer:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Check release source boundaries
-        run: |
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          for layer in json.loads(Path("studio/visuals.lock.json").read_text()).values():
-              for source in layer["files"]:
-                  if Path(source).exists():
-                      raise SystemExit(f"Visual source in release checkout {source}")
-          PY
-      - name: Build the three pinned visual layers and check motion
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libcairo2-dev ffmpeg
-          python3 studio/assemble.py "$RUNNER_TEMP/shore-build"
-          cd "$RUNNER_TEMP/shore-build/studio/draft"
-          node standby.cjs --check
-          ./compile
-          g++ -O2 -std=c++17 check-motion.cpp $(pkg-config --cflags --libs cairo) -o check-motion
-          ./check-motion
-          ./render -s 0 20.5 92.8 124.6 143.4 215 267.6 274
-          test "$(find review -name '*.png' | wc -l)" -eq 8
+      - name: Verify the three pinned components
+        run: python3 studio/assemble.py --check

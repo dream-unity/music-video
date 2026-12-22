@@ -2,78 +2,38 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f3ead7">
-  <title>True Nature · The Changing Shore</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ebe4d5">
+  <base href="../">
+  <title>True Nature · The shore</title>
   <style>
-    * { box-sizing: border-box }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      min-height: 100svh;
-      display: grid;
-      place-items: center;
-      background: linear-gradient(#fff8e862, #f5e9ce45), #f3ead7 url("assets/parchment-texture.svg");
-      color: #382d20;
-      font: 1rem Georgia, "Times New Roman", serif;
-    }
-    main {
-      width: min(94vw, 2918px);
-      max-width: max(85vw, calc((100svh - 12rem) * 2.689));
-      padding: 1rem 0;
-    }
-    header, nav, a { display: flex; align-items: center }
-    header, nav { justify-content: space-between; gap: .5rem }
-    header { margin: 0 .25rem 1.2rem }
-    h1 { margin: 0; color: #774514; font: italic clamp(1.85rem, 4vw, 3.8rem)/1.1 Georgia, serif }
-    p { margin: .45rem 0 0; font-size: .78rem; letter-spacing: .22em; text-transform: uppercase }
-    time { font-variant-numeric: tabular-nums; font-size: 1.15rem }
-    figure { margin: 0; padding: 4px; border: 3px double #92764c; box-shadow: 0 3px 12px #44290514 }
-    video { display: block; width: 100%; aspect-ratio: 2904 / 1080; object-fit: contain; background: #f3ead7 url("assets/coast-preview.webp") center / contain no-repeat }
-    nav { margin: .5rem .25rem 0 }
-    a { gap: .45rem; min-height: 44px; color: #254e48; text-decoration: none }
-    a:hover, a:focus-visible { text-decoration: underline; text-underline-offset: .22em }
-    a:focus-visible { outline: 2px solid; outline-offset: 2px }
-    svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.5 }
-    @media (max-width: 32rem) {
-      main { width: 98vw }
-      header, nav { margin-inline: .7rem }
-      p { font-size: .68rem; letter-spacing: .15em }
-      figure { border-width: 1px; padding: 2px }
-    }
-    @media (max-height: 32rem) and (orientation: landscape) {
-      main { max-width: max(65vw, calc((100svh - 6rem) * 2.689)); padding: .25rem 0 }
-      header { margin-bottom: .35rem }
-      h1 { font-size: 1.6rem }
-      p { display: none }
-      nav { margin-top: 0 }
-    }
+    :root { --serif:Georgia,"Times New Roman",serif; --first-coast:url("music-video/assets/coast-preview.webp?v=65223a96927b"); }
+    * { box-sizing:border-box }
+    body { margin:0; color:#382d20; min-height:100vh; min-height:100svh; display:grid; align-content:center;
+      font:1rem var(--serif); background:#ebe4d5 url("music-video/assets/parchment-texture.svg"); background-size:268px 268px; }
+    button { color:inherit; cursor:pointer; font:inherit }
+    main { padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px); min-width:0; }
+    #homepage-feature:empty { aspect-ratio:2904/1080; background:var(--first-coast) center/cover }
+    nav { display:flex; justify-content:space-between; align-items:center; max-width:38rem; margin:2rem auto 1rem; padding:0 1.5rem; }
+    a { color:#254e48; padding-block:12px; text-underline-offset:4px }
+    noscript img { display:block; width:100% }
+    noscript audio { display:block; max-width:100%; margin:auto }
   </style>
+  <link rel="preload" href="music-video/assets/coast-preview.webp?v=65223a96927b" as="image">
+  <script defer src="music-video/player.js?v=5fb62a66a91f"></script>
 </head>
 <body>
-  <main>
-    <header>
-      <div>
-        <h1 id="title">True Nature</h1>
-        <p>The Changing Shore</p>
-      </div>
-      <time datetime="PT4M37S">4:37</time>
-    </header>
-    <figure>
-      <video controls playsinline preload="metadata" poster="assets/coast-hd.avif"
-             src="stream/true-nature-6e3253c8bd87.mp4" aria-labelledby="title">
-        <track kind="captions" srclang="en" src="stream/lyrics.vtt" label="English">
-      </video>
-    </figure>
-    <nav aria-label="Film links">
-      <a href="/">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M18 10H2m7-7-7 7 7 7"/></svg>
-        Home
-      </a>
-      <a href="stream/true-nature-6e3253c8bd87.mp4" download="True Nature.mp4">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1v12M5 8l5 5 5-5M2 13v5h16v-5"/></svg>
-        Download film (MP4)
-      </a>
+  <main id="view-journey" aria-label="True Nature">
+    <div id="homepage-feature"></div>
+    <noscript>
+      <style>#homepage-feature{display:none}</style>
+      <img src="music-video/assets/coast-2904.webp" alt="Gulls over a bay between a waterfall and rocky cliffs">
+      <audio controls preload="metadata" src="music-video/assets/true-nature-stream.mp3"></audio>
+    </noscript>
+    <nav aria-label="Song links">
+      <a href="./">Home</a>
+      <a href="music-video/stream/lyrics.vtt" download>Lyrics</a>
+      <a href="music-video/assets/true-nature.mp3" download="True Nature.mp3">Download song</a>
     </nav>
   </main>
 </body>

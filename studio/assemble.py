@@ -1,81 +1,68 @@
-#!/usr/bin/env python3
-"""Assemble a new, disposable True Nature render workspace outside the player."""
+"""Reproduce the three source regions without any requests at playback."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
-LAYERS = ('environment', 'life', 'evolution')
-LOCAL = (
-    'player.js', 'assets/true-nature.mp3', 'assets/parchment-texture.svg',
-    'studio/draft/encode', 'studio/draft/mux', 'studio/review.cjs',
-    'studio/test.cjs', 'studio/timings/lyrics.tsv', 'studio/timings/words.tsv',
-    'studio/visuals.lock.json', 'studio/LICENSE.md',
-)
+root = Path(__file__).resolve().parents[1]
+player = root / "player.js"
+lock = root / "studio/visuals.lock.json"
+sources = {"environment": "water.js", "life": "gulls.js", "evolution": "score.js"}
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--check", action="store_true", help="Check the player without rewriting it")
+parser.add_argument("--local", type=Path, help="Folder of sibling music-video-* checkouts")
+parser.add_argument("--pin", action="store_true", help="Select clean local HEADs for a new release")
+args = parser.parse_args()
+if args.pin and (args.check or not args.local):
+    parser.error("--pin requires --local and writes a new release")
 
+def git(folder, *cmd):
+    return subprocess.check_output(["git", "-C", str(folder), *cmd]).decode().strip()
 
-def git(repo, *args):
-    return subprocess.check_output(['git', '-C', str(repo), *args])
+def source(layer, name, pinned):
+    repo = "music-video-" + layer
+    if args.local:
+        folder = (args.local / repo).resolve()
+        rev = git(folder, "rev-parse", "HEAD")
+        if args.pin:
+            if git(folder, "status", "--porcelain"):
+                raise SystemExit(f"Commit pending edits in {repo} before pinning")
+            pinned[layer] = {"commit": rev}
+        if pinned[layer]["commit"] != rev:
+            raise SystemExit(f"Wrong revision in {repo}")
+        raw = (folder / name).read_bytes()
+    else:
+        rev = pinned[layer]["commit"]
+        if not re.fullmatch("[0-9a-f]{40}", rev):
+            raise SystemExit(f"Invalid revision for {repo}")
+        with tempfile.TemporaryDirectory() as folder:
+            git(folder, "init", "--quiet")
+            git(folder, "fetch", "--quiet", "--no-tags", "--depth=1",
+                "https://github.com/dream-unity/" + repo + ".git", rev)
+            raw = subprocess.check_output(["git", "-C", folder, "show", "FETCH_HEAD:" + name])
+    digest = hashlib.sha256(raw).hexdigest()
+    if args.pin:
+        pinned[layer]["sha256"] = digest
+    if pinned[layer]["sha256"] != digest:
+        raise SystemExit(f"Source mismatch in {repo}/{name}")
+    return raw.decode().strip() + "\n"
 
-
-def export_layer(name, layer, build):
-    commit = layer['commit']
-    if not re.fullmatch('[a-f0-9]{40}', commit):
-        raise ValueError(f'{name} needs a full commit ID')
-    url = f'https://github.com/dream-unity/music-video-{name}.git'
-    with tempfile.TemporaryDirectory() as repo:
-        git(repo, 'init', '-q')
-        git(repo, 'fetch', '-q', '--no-tags', '--depth=1', url, commit)
-        if git(repo, 'rev-parse', 'FETCH_HEAD').decode().strip() != commit:
-            raise RuntimeError(f'{name} revision mismatch')
-        entries = {}
-        for row in git(repo, 'ls-tree', '-rz', commit, '--', 'studio', 'assets').split(b'\0'):
-            if not row:
-                continue
-            meta, path = row.decode().split('\t', 1)
-            mode, kind, oid = meta.split()
-            if kind != 'blob' or mode not in ('100644', '100755') or '..' in Path(path).parts:
-                raise ValueError(f'Unexpected entry {name}/{path}')
-            entries[path] = (mode, oid)
-        if sorted(entries) != sorted(layer['files']) or not entries:
-            raise ValueError(f'Check the file inventory for {name}')
-        for path, (mode, oid) in entries.items():
-            target = build / path
-            target.parent.mkdir(parents=True, exist_ok=True)
-            # Exclusive creation also catches collisions between repositories.
-            with target.open('xb') as output:
-                output.write(git(repo, 'cat-file', 'blob', oid))
-            if mode == '100755':
-                target.chmod(0o755)
-        print(f'{name} {commit} ({len(entries)} files)')
-
-
-def assemble(destination):
-    dest = destination.resolve()
-    if dest == ROOT or ROOT in dest.parents or dest.exists():
-        raise ValueError('Choose a new build directory outside music-video')
-    lock = json.loads((ROOT / 'studio/visuals.lock.json').read_text())
-    if set(lock) != set(LAYERS):
-        raise ValueError('Expected exactly three visual repositories')
-    # Only expose the build when every fetch and copy has succeeded.
-    with tempfile.TemporaryDirectory(dir=dest.parent) as work:
-        build = Path(work) / 'build'
-        for path in LOCAL:
-            (build / path).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / path, build / path)
-        for name in LAYERS:
-            export_layer(name, lock[name], build)
-        subprocess.run(["node", str(build / "studio/inspect-time.cjs"),
-                        str(build / "studio/review.cjs")], check=True)
-        build.rename(dest)
-    print(f'Render from {dest / "studio/draft"}')
-
-
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('destination', type=Path)
-    assemble(parser.parse_args().destination)
+pinned = {} if args.pin else json.loads(lock.read_text())
+parts = [source(key, file, pinned) for key, file in sources.items()]
+text = player.read_text()
+start, end = '  // BEGIN SHORE SOURCES\n', '  // END SHORE SOURCES'
+if text.count(start) != 1 or text.count(end) != 1:
+    raise SystemExit("Missing source markers")
+result = text.split(start)[0] + start + "\n".join(parts) + end + text.split(end)[1]
+if args.check:
+    if text != result:
+        raise SystemExit("Reassemble player.js before publishing")
+else:
+    subprocess.run(["node", "--check"], input=result.encode(), check=True)
+    player.write_text(result)
+    if args.pin:
+        lock.write_text(json.dumps(pinned, indent=2) + "\n")
+print("Verified water, two gulls and the lyric score.")
