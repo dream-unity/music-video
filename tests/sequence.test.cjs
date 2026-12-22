@@ -85,6 +85,7 @@ function session({reduced=false,connection,decode}={}){
   return {song,home,choice,downloads,window,doc,
     get current(){return displaying?.url;},
     get rippling(){return frame.classList.contains('rippling');},
+    get phase(){return frame.dataset.phase;},
     get delay(){return callback?delay:0;},
     play(){song.paused=false;song.dispatchEvent(new Event('play'));song.dispatchEvent(new Event('playing'));},
     pause(){song.paused=true;song.dispatchEvent(new Event('pause'));},
@@ -125,27 +126,67 @@ test('the alternate sequence respects motion preferences and ends on the still',
   s.play();s.tick(16);s.fire();assert.equal(s.downloads.length,0);
   assert.equal(s.rippling,false);
   s.choice.checked=true;s.choice.dispatchEvent(new Event('change'));
-  assert.equal(s.rippling,true);
+  assert.equal(s.rippling,false);
   s.fire();s.arrive();assert.match(s.current,/1312\.webp$/);
+  assert.equal(s.rippling,true);
   s.song.ended=true;s.song.dispatchEvent(new Event('ended'));
   assert.equal(s.current,undefined);
   assert.equal(s.rippling,false);
 });
 
-test('water and mist run immediately over still art, never on the live film or hidden page',()=>{
+test('no temporary lights or birds appear while the first movie frame is loading',()=>{
   const s=session();
-  s.play();assert.equal(s.rippling,true);
+  s.play();assert.equal(s.rippling,false);
   assert.equal(s.delay,4500);
-  s.tick(.1);s.pause();assert.equal(s.rippling,false);
-  s.play();s.film(true);assert.equal(s.rippling,false);
-  s.film(false);assert.equal(s.rippling,true);
-  s.doc.hidden=true;s.doc.dispatchEvent(new Event('visibilitychange'));
-  assert.equal(s.rippling,false);assert.equal(s.delay,0);
-  s.doc.hidden=false;s.doc.dispatchEvent(new Event('visibilitychange'));
-  assert.equal(s.rippling,true);
-  s.window.dispatchEvent(new Event('pagehide'));
-  assert.equal(s.rippling,false);
+  s.state('buffering');
+  for(let i=0;i<=60;i++){
+    s.tick(i/60);
+    if(i===6){s.pause();assert.equal(s.rippling,false);s.play();}
+    assert.equal(s.rippling,false);
+    assert.equal(s.phase,undefined);
+  }
+  s.film(true);s.fire();
+  assert.equal(s.rippling,false);assert.equal(s.phase,undefined);
   assert.equal(s.downloads.length,0);
+});
+
+test('standby motion follows decoded cues, never cue zero or a pending seek',async()=>{
+  let resolve;
+  const s=session({decode:()=>new Promise(done=>{resolve=done;})});
+  const decode=async()=>{s.arrive();resolve();await Promise.resolve();};
+  s.state('stills');s.play();
+  await decode();assert.match(s.current,/stills\/0\.avif$/);
+  for(const t of [.7,1,4.19,4.2]){
+    s.tick(t);assert.equal(s.rippling,false);assert.equal(s.phase,undefined);
+  }
+  s.arrive();assert.equal(s.rippling,false);
+  resolve();await Promise.resolve();
+  assert.match(s.current,/stills\/420\.avif$/);
+  assert.equal(s.rippling,true);assert.equal(s.phase,'dawn');
+  s.tick(27.05);await decode();assert.equal(s.phase,'dawn');
+  s.tick(27.06);assert.equal(s.phase,'dawn');
+  await decode();assert.equal(s.phase,'gulls');
+  s.seek(.5);assert.equal(s.rippling,false);assert.equal(s.phase,undefined);
+  await decode();assert.equal(s.rippling,false);assert.equal(s.phase,undefined);
+  s.seek(50);await decode();assert.equal(s.phase,'sea');
+  s.seek(.25);await decode();assert.equal(s.phase,undefined);assert.equal(s.rippling,false);
+});
+
+test('only a visible playing recovery print can keep its effects',()=>{
+  const s=session();
+  s.play();s.tick(5);s.fire();s.arrive();assert.equal(s.rippling,true);
+  s.pause();assert.equal(s.rippling,false);assert.equal(s.phase,undefined);
+  s.play();assert.equal(s.rippling,true);
+  s.film(true);assert.equal(s.rippling,false);assert.equal(s.phase,undefined);
+  s.film(false);assert.equal(s.rippling,false);
+  s.fire();s.arrive();assert.equal(s.rippling,true);
+  s.doc.hidden=true;s.doc.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(s.rippling,false);assert.equal(s.phase,undefined);assert.equal(s.delay,0);
+  s.doc.hidden=false;s.doc.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(s.rippling,false);
+  s.fire();s.arrive();assert.equal(s.rippling,true);
+  s.window.dispatchEvent(new Event('pagehide'));
+  assert.equal(s.rippling,false);assert.equal(s.phase,undefined);
 });
 
 test('a progressing film gets priority and can reclaim bandwidth after a soft failure',()=>{
@@ -378,4 +419,15 @@ test('native recovery is a self-contained fast-start MP4 with the same 66 onsets
     last=to;
   });
   assert.ok(Math.abs(last-8300/30)<.001);
+});
+
+test('old lean byte ranges cannot start inside a re-encoded frame',async()=>{
+  if(!fs.existsSync(worker))return;
+  const route=bridge();
+  const before=prefix+active+'/lean/01.m4s';
+  const request=await route(before,{headers:{Range:'bytes=74977-','If-Range':'"old"'}});
+  assert.equal(request.url,before+'?v=3');
+  assert.ok(!request.headers.has('range') && !request.headers.has('if-range'));
+  assert.equal(await route(before+'?v=3',{headers:{Range:'bytes=77655-'}}),undefined);
+  assert.equal(await route(prefix+active+'/lean/03.m4s'),undefined);
 });

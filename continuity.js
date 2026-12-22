@@ -16,6 +16,17 @@
     if (request.method!=='GET' || request.mode==='navigate')return;
     const url=new URL(request.url);
     if(url.origin!==self.location.origin)return;
+    // A tab from the previous build may request byte offsets from the
+    // old 2–14 second groups. Only the new URLs have matching offsets.
+    if (url.pathname.startsWith(root) && !url.search &&
+        /^lean\/0[012]\.m4s$/.test(url.pathname.slice(root.length))) {
+      url.search='?v=3';
+      const updated=new Request(url.href,request);
+      updated.headers.delete('range');
+      updated.headers.delete('if-range');
+      event.respondWith(fetch(updated));
+      return;
+    }
     const match=retired.exec(url.pathname);
     if(!match || match[1]===active)return;
     const [,revision,part]=match;

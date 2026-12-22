@@ -6,11 +6,11 @@
 #EXT-X-INDEPENDENT-SEGMENTS
 #EXT-X-MAP:URI="../../c5edf6a42778/lean/start.mp4"
 #EXTINF:2.000000,
-../../c5edf6a42778/lean/00.m4s
+../../c5edf6a42778/lean/00.m4s?v=3
 #EXTINF:6.000000,
-../../c5edf6a42778/lean/01.m4s
+../../c5edf6a42778/lean/01.m4s?v=3
 #EXTINF:6.000000,
-../../c5edf6a42778/lean/02.m4s
+../../c5edf6a42778/lean/02.m4s?v=3
 #EXTINF:6.000000,
 ../../c5edf6a42778/lean/03.m4s
 #EXTINF:6.000000,

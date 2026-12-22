@@ -45,8 +45,7 @@ class Variant(NamedTuple):
     opening_weight: float
 
 
-# Put the lowest bandwidth rendition first for HLS clients without an
-# initial throughput estimate. All four display the same 121:45 canvas.
+# All four renditions display the same 121:45 canvas.
 # The three 1920-wide encodes use non-square samples to fit AVC Level 4.0.
 VARIANTS = {
     'lean': Variant(1920, 1080, '121/80', '4.0', 15, 295, 308, 390, 2, 205, 0.78),
@@ -343,6 +342,27 @@ def sequence(master, film, player):
     print(f'Prepared {len(onsets)} alternate cue prints in WebP and AVIF', flush=True)
 
 
+def detail_opening(film, variants):
+    """Protect moving detail in the lean stream without a larger first key."""
+    with tempfile.TemporaryDirectory() as work:
+        for script in ('opening.sh', 'shore-detail.sh'):
+            subprocess.run(['bash', str(ROOT / 'studio' / script), str(film), work], check=True)
+        lean = film / 'lean'
+        for name in ('00.m4s', '01.m4s', '02.m4s'):
+            shutil.copyfile(Path(work) / name, lean / name)
+    playlist = lean / 'index.m3u8'
+    content, count = re.subn(r'^(0[012]\.m4s)$', r'\1?v=3', playlist.read_text(), flags=re.M)
+    verify(count == 3, 'Unexpected opening playlist')
+    playlist.write_text(content)
+    groups = sorted(lean.glob('*.m4s'))
+    avg = math.ceil(sum(p.stat().st_size for p in groups) * 8 * FPS / FRAMES)
+    peak = math.ceil(max(p.stat().st_size * 8 * FPS / (end - start)
+                         for p, (start, end) in zip(groups[1:], BOUNDARIES[1:])))
+    return [(name, header, re.sub(r':BANDWIDTH=\d+,AVERAGE-BANDWIDTH=\d+',
+             f':BANDWIDTH={peak},AVERAGE-BANDWIDTH={avg}', info) if name == 'lean' else info)
+            for name, header, info in variants]
+
+
 def prepare_film(master, film, jobs=3):
     """Encode a standalone film tree and return its revision and MSE headers."""
     film.mkdir(parents=True, exist_ok=True)
@@ -353,8 +373,11 @@ def prepare_film(master, film, jobs=3):
         # Preserve the HLS ordering independently of job completion order.
         backup = pool.submit(sequence, master, film, player)
         tasks = {name: pool.submit(encode, master, film, name) for name in reversed(VARIANTS)}
-        variants = [tasks[name].result() for name in VARIANTS]
+        # Native clients that start at the first variant should receive
+        # the 30 fps Level 4.0 picture before bandwidth is known.
+        variants = [tasks[name].result() for name in ('small','wide','flow','lean')]
         backup.result()
+    variants = detail_opening(film, variants)
     headers = {name: raw for name, raw, _ in variants}
     adaptive = '#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n'
     (film / 'adaptive.m3u8').write_text(adaptive + ''.join(v[2] for v in variants))

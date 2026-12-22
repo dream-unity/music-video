@@ -100,7 +100,9 @@
 /* The stationary print stays behind the film until a real frame is ready. */
 .coast-frame.filming .coast-film { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
-  .coast-film { transition: opacity .15s linear; }
+  /* Only blend the opening print. At later handoffs hiding a recovery
+     image during a fade would expose the opening landscape again. */
+  .coast-frame:not(.resume-cut) .coast-film { transition: opacity .15s linear; }
 }
 .coast-print { display: block; width: 100%; height: 100%; opacity: 0; }
 /* Older offline prints contain painted controls below the horizon. */
@@ -125,7 +127,7 @@
 `;
   const playerStyles = `
 /* standby:generated */
-.coast-frame.rippling{isolation: isolate;}.coast-frame.rippling:not(.filming)::before,.coast-frame.rippling:not(.filming) .coast-paper::after{content: '';position: absolute;z-index: 1;pointer-events: none;}.coast-frame.rippling:not(.filming)::before{inset: 58% 24% 19% 26%;background: radial-gradient(ellipse 7% 1.3% at 16% 38%,#fffadbbf,transparent),radial-gradient(ellipse 4% 1.6% at 29% 69%,#fff9ddad,transparent),radial-gradient(ellipse 9% 2.1% at 39% 31%,#ffffece0,transparent),radial-gradient(ellipse 4% 1.8% at 48% 45%,#fffef3d9,transparent),radial-gradient(ellipse 7% 1.2% at 57% 25%,#fffcecbb,transparent),radial-gradient(ellipse 5% 1.8% at 61% 60%,#ffffeedd,transparent),radial-gradient(ellipse 8% 1.6% at 77% 45%,#fffae2b0,transparent),radial-gradient(ellipse 4% 1.9% at 89% 72%,#ffffeeb3,transparent),radial-gradient(ellipse 28% 29% at 48% 43%,#ffefb853,transparent);animation: coast-ripples 3.7s ease-in-out -.7s infinite;}.coast-frame.rippling:not(.filming) .coast-paper::after{inset: 24% 38% 24% 9%;background: radial-gradient(ellipse 14% 19% at 77% 24%,#fffeedb8,transparent),radial-gradient(ellipse 11% 22% at 22% 62%,#fffff4aa,transparent),radial-gradient(ellipse 20% 13% at 36% 68%,#fffdee80,transparent),radial-gradient(ellipse 32% 10% at 49% 73%,#fffdf554,transparent);animation: coast-mist 7.4s ease-in-out -2s infinite alternate;}@keyframes coast-ripples{0%{opacity: 0;transform: translate3d(-1%,-12%,0)}36%{opacity: 1}67%{opacity: .52}100%{opacity: 0;transform: translate3d(1.5%,16%,0)}}@keyframes coast-mist{0%{opacity: .24;transform: translate3d(-2%,3%,0)}65%{opacity: .97}100%{opacity: .46;transform: translate3d(4%,-4%,0)}}.coast-veil{display:none}@media (prefers-reduced-motion:no-preference){.coast-frame.rippling:not(.filming) .coast-veil{display:block;position:absolute;inset:0;z-index:2;pointer-events:none;}}.coast-veil::before,.coast-veil::after{content:'';position:absolute;}.coast-veil::before{left:52%;top:62%;width:45%;height:14%;background: radial-gradient(ellipse 27% 4% at 35% 43%,#fffef0e0,transparent),radial-gradient(ellipse 18% 2% at 30% 49%,#5864657a,transparent),radial-gradient(ellipse 18% 4% at 69% 66%,#ffffecc9,transparent),radial-gradient(ellipse 21% 8% at 25% 63%,#fefce3a4,transparent);animation:inlet 5.9s ease-in-out -1s infinite;}[data-phase=sea] .coast-veil::before{animation-duration:3.6s}[data-phase=ice] .coast-veil::before{animation-duration:8.7s}@keyframes inlet{0%,100%{opacity:.16;transform:translate(2%,-34%) scale(.75)}38%{opacity:.94;transform:translate(-5%,25%) scale(1.1) rotate(-4deg)}61%{opacity:.53;transform:translate(-6%,33%) rotate(-5deg)}}.coast-veil i{display:none}[data-phase=dawn] .coast-veil i,[data-phase=ice] .coast-veil i,[data-phase=settle] .coast-veil i{position:absolute;display:block;width:1.52%;height:4%;left:56%;top:13%;background: radial-gradient(ellipse 9% 9% at 86% 46%,#504538 77%,transparent),radial-gradient(ellipse 40% 9% at 50% 51%,#403a33 65%,transparent);animation:coast-glide 8.1s linear -1.8s infinite;}.coast-veil i:nth-child(2){left:59%;top:18%;animation-delay:-.8s;--beat:3.4s;}.coast-veil i:last-child{left:61%;top:11%;animation-delay:-2s;--beat:3.8s;}.coast-veil i::before,.coast-veil i::after{content:'';position:absolute;width:90%;height:75%;left:-3%;top:-25%;background:#443b32;clip-path:polygon(0 4%,36% 17%,57% 37%,88% 99%,66% 100%,48% 53%,30% 26%);transform-origin:70% 100%;animation:gull-wing var(--beat,3.1s) ease-in-out -.35s infinite;}.coast-veil i::after{--side:-.64;opacity:.77}@keyframes gull-wing{0%,19%,38%,100%{transform:scale(var(--side,1),.95)}9%,28%{transform:scale(var(--side,1),-.61)}52%,84%{transform:scale(var(--side,1),.28)}}@keyframes coast-glide{0%{opacity:0;transform:rotate(-12deg)}11%,79%{opacity:.85}38%{transform:translate(1010%,-170%) rotate(-4deg)}72%{transform:translate(1910%,32%) rotate(6deg)}100%{opacity:0;transform:translate(2660%,-32%)}}.coast-veil::after{inset:10% 40% 36.5%;background:radial-gradient(var(--sun,#ffeeba9c),transparent 52%,#ffdc8324 65%,transparent 70%);animation:shore-light 4.6s ease-in-out -1s infinite alternate;}[data-phase=sea] .coast-veil{--sun:#99e9fa65}[data-phase=forest] .coast-veil{--sun:#d9faac64}[data-phase=ash] .coast-veil{--sun:#eb79385c}[data-phase=ice] .coast-veil{--sun:#dcf8ff9c}[data-phase=settle] .coast-veil{--sun:#ffcb7666}[data-phase=touch] .coast-veil{--sun:#fffcebb0}@keyframes shore-light{from{opacity:.36;transform:scale(.46)}to{opacity:.96;transform:scale(1)}}
+.coast-frame.rippling{isolation: isolate;}.coast-frame.rippling[data-phase]:not(.filming)::before,.coast-frame.rippling[data-phase]:not(.filming) .coast-paper::after{content: '';position: absolute;z-index: 1;pointer-events: none;}.coast-frame.rippling[data-phase]:not(.filming)::before{inset: 58% 24% 19% 26%;background: radial-gradient(ellipse 7% 1.3% at 16% 38%,#fffadbbf,transparent),radial-gradient(ellipse 4% 1.6% at 29% 69%,#fff9ddad,transparent),radial-gradient(ellipse 9% 2.1% at 39% 31%,#ffffece0,transparent),radial-gradient(ellipse 4% 1.8% at 48% 45%,#fffef3d9,transparent),radial-gradient(ellipse 7% 1.2% at 57% 25%,#fffcecbb,transparent),radial-gradient(ellipse 5% 1.8% at 61% 60%,#ffffeedd,transparent),radial-gradient(ellipse 8% 1.6% at 77% 45%,#fffae2b0,transparent),radial-gradient(ellipse 4% 1.9% at 89% 72%,#ffffeeb3,transparent),radial-gradient(ellipse 28% 29% at 48% 43%,#ffefb853,transparent);animation: coast-ripples 3.7s ease-in-out infinite;}.coast-frame.rippling[data-phase]:not(.filming) .coast-paper::after{inset: 24% 38% 24% 9%;background: radial-gradient(ellipse 14% 19% at 77% 24%,#fffeedb8,transparent),radial-gradient(ellipse 11% 22% at 22% 62%,#fffff4aa,transparent),radial-gradient(ellipse 20% 13% at 36% 68%,#fffdee80,transparent),radial-gradient(ellipse 32% 10% at 49% 73%,#fffdf554,transparent);animation: coast-mist 7.4s ease-in-out infinite alternate;}@keyframes coast-ripples{0%{opacity: 0;transform: translate3d(-1%,-12%,0)}36%{opacity: 1}67%{opacity: .52}100%{opacity: 0;transform: translate3d(1.5%,16%,0)}}@keyframes coast-mist{0%{opacity: 0;transform: translate3d(-2%,3%,0)}65%{opacity: .64}100%{opacity: .46;transform: translate3d(4%,-4%,0)}}.coast-veil{display:none}@media (prefers-reduced-motion:no-preference){.coast-frame.rippling[data-phase]:not(.filming) .coast-veil{display:block;position:absolute;inset:0;z-index:2;pointer-events:none;}}.coast-veil::before,.coast-veil::after{content:'';position:absolute;}.coast-veil::before{left:52%;top:62%;width:45%;height:14%;background: radial-gradient(ellipse 27% 4% at 35% 43%,#fffef0e0,transparent),radial-gradient(ellipse 18% 2% at 30% 49%,#5864657a,transparent),radial-gradient(ellipse 18% 4% at 69% 66%,#ffffecc9,transparent),radial-gradient(ellipse 21% 8% at 25% 63%,#fefce3a4,transparent);animation:inlet 5.9s ease-in-out infinite;}[data-phase=sea] .coast-veil::before{animation-duration:3.6s}[data-phase=ice] .coast-veil::before{animation-duration:8.7s}@keyframes inlet{0%,100%{opacity:0;transform:translate(2%,-34%) scale(.75)}38%{opacity:.94;transform:translate(-5%,25%) scale(1.1) rotate(-4deg)}61%{opacity:.53;transform:translate(-6%,33%) rotate(-5deg)}}.coast-veil i{display:none}[data-phase=gulls] .coast-veil i,[data-phase=ice] .coast-veil i,[data-phase=settle] .coast-veil i{position:absolute;display:block;width:1.52%;height:4%;left:56%;top:13%;background: radial-gradient(ellipse 9% 9% at 86% 46%,#504538 77%,transparent),radial-gradient(ellipse 40% 9% at 50% 51%,#403a33 65%,transparent);animation:coast-glide 8.1s linear infinite both;}.coast-veil i:nth-child(2){left:59%;top:18%;animation-delay:.8s;--beat:3.4s;}.coast-veil i:last-child{left:61%;top:11%;animation-delay:1.6s;--beat:3.8s;}.coast-veil i::before,.coast-veil i::after{content:'';position:absolute;width:90%;height:75%;left:-3%;top:-25%;background:#443b32;clip-path:polygon(0 4%,36% 17%,57% 37%,88% 99%,66% 100%,48% 53%,30% 26%);transform-origin:70% 100%;animation:gull-wing var(--beat,3.1s) ease-in-out infinite;}.coast-veil i::after{--side:-.64;opacity:.77}@keyframes gull-wing{0%,19%,38%,100%{transform:scale(var(--side,1),.95)}9%,28%{transform:scale(var(--side,1),-.61)}52%,84%{transform:scale(var(--side,1),.28)}}@keyframes coast-glide{0%{opacity:0;transform:rotate(-12deg)}11%,79%{opacity:.85}38%{transform:translate(1010%,-170%) rotate(-4deg)}72%{transform:translate(1910%,32%) rotate(6deg)}100%{opacity:0;transform:translate(2660%,-32%)}}[data-phase=dawn] .coast-veil::after,[data-phase=gulls] .coast-veil::after{content:none}.coast-veil::after{inset:10% 40% 36.5%;background:radial-gradient(var(--sun,#ffeeba9c),transparent 52%,#ffdc8324 65%,transparent 70%);animation:shore-light 4.6s ease-in-out infinite alternate;}[data-phase=sea] .coast-veil{--sun:#99e9fa65}[data-phase=forest] .coast-veil{--sun:#d9faac64}[data-phase=ash] .coast-veil{--sun:#eb79385c}[data-phase=ice] .coast-veil{--sun:#dcf8ff9c}[data-phase=settle] .coast-veil{--sun:#ffcb7666}[data-phase=touch] .coast-veil{--sun:#fffcebb0}@keyframes shore-light{from{opacity:0;transform:scale(.46)}to{opacity:.72;transform:scale(1)}}
 /* standby:end */
 .coast-cue {
   display:block; position:absolute; inset:0; width:100%; height:100%;
@@ -1283,7 +1285,7 @@ html.nature-open {overflow:hidden}
     // Keep the zero-origin decoder headers in the page. No extra
     // round trip on Play, a seek, or a change of resolution.
     const headers = {"lean":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzhtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACO3RyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAadtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFSbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEnN0YmwAAADGc3RzZAAAAAAAAAABAAAAtmF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAHgAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA8YXZjQwFkACj/4QAhZ2QAKKzTAeAIn5f/AHkAUGoEBAKAAAADAIAAAA8HjBicAQAEaOrvLP34+AAAAAAQcGFzcAAAAHkAAABQAAAAFGJ0cnQAAL5uAASzIAAEgFgAAAAQc3R0cwAAAAAAAAAAAAAAEHN0c2MAAAAAAAAAAAAAABRzdHN6AAAAAAAAAAAAAAAAAAAAEHN0Y28AAAAAAAAAAAAAAChtdmV4AAAAIHRyZXgAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAAABhdWR0YQAAAFltZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAACxpbHN0AAAAJKl0b28AAAAcZGF0YQAAAAEAAAAATGF2ZjYxLjcuMTAz","flow":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzhtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACO3RyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAadtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFSbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEnN0YmwAAADGc3RzZAAAAAAAAAABAAAAtmF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAHgAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA8YXZjQwFkACj/4QAhZ2QAKKzTAeAIn5f/AHkAUGoEBAKAAAADAIAAAA8HjBicAQAEaOrvLP34+AAAAAAQcGFzcAAAAHkAAABQAAAAFGJ0cnQAAmJaAA9CQAANu6AAAAAQc3R0cwAAAAAAAAAAAAAAEHN0c2MAAAAAAAAAAAAAABRzdHN6AAAAAAAAAAAAAAAAAAAAEHN0Y28AAAAAAAAAAAAAAChtdmV4AAAAIHRyZXgAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAAABhdWR0YQAAAFltZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAACxpbHN0AAAAJKl0b28AAAAcZGF0YQAAAAEAAAAATGF2ZjYxLjcuMTAz","small":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzptb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACPXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAaltZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFUbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABFHN0YmwAAADIc3RzZAAAAAAAAAABAAAAuGF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAHgAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA+YXZjQwFkACj/4QAiZ2QAKKzZQHgCJ+X/wB5AFBqBAQCgAAADACAAAAeB4wYywAEABWjr7LIs/fj4AAAAABBwYXNwAAAAeQAAAFAAAAAUYnRydAAH0fQAMNQAACky4AAAABBzdHRzAAAAAAAAAAAAAAAQc3RzYwAAAAAAAAAAAAAAFHN0c3oAAAAAAAAAAAAAAAAAAAAQc3RjbwAAAAAAAAAAAAAAKG12ZXgAAAAgdHJleAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAAAAAGF1ZHRhAAAAWW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAAAQAAAABMYXZmNjEuNy4xMDM=","wide":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzZtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACOXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAaVtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFQbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEHN0YmwAAADEc3RzZAAAAAAAAAABAAAAtGF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAALWAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA6YXZjQwFkADL/4QAeZ2QAMqzZQC2AieWXAWoEBAKAAAADAIAAAB4HjBjLAQAFaOvssiz9+PgAAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0ABDI4ABktUAAT1iAAAAAEHN0dHMAAAAAAAAAAAAAABBzdHNjAAAAAAAAAAAAAAAUc3RzegAAAAAAAAAAAAAAAAAAABBzdGNvAAAAAAAAAAAAAAAobXZleAAAACB0cmV4AAAAAAAAAAEAAAABAAAAAAAAAAAAAAAAAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2MS43LjEwMw=="};
-    const seekOffsets = {"lean":[[],[74977,157557],[82504,159161],[81156,152397],[68745,139288],[78553,155459],[83300,158290],[78884,157230],[88728,157193],[69939,131761],[78579,157618],[79240,152707],[77418,152707],[76267,153212],[75563,153333],[80748,148356],[82604,159367],[73703,156535],[76069,150389],[77901,154932],[75712,155189],[80756,160175],[79975,151807],[74145,150075],[76278,150508],[37808,97107],[83561,161526],[75945,148095],[76109,157697],[73057,149049],[74757,150446],[76156,158512],[70246,139334],[65662,135889],[80130,158641],[75828,149307],[80943,160952],[75885,153585],[76034,155736],[76446,152087],[79838,159804],[68755,142311],[76817,156661],[82866,159790],[75075,142490],[81780,160570],[77424,141532]],"flow":[[],[237796,486198],[238554,485991],[231859,448366],[211801,474104],[231291,426819],[226088,438164],[239009,486995],[257216,459687],[197776,376927],[242950,491834],[235531,452967],[228112,446721],[219689,454053],[219969,452980],[236965,449614],[251581,483812],[225549,475145],[236622,472135],[246415,477484],[226477,465809],[253126,500715],[242608,476690],[243047,478918],[213703,426372],[114678,291452],[280211,526890],[229959,461498],[219288,458160],[228146,478787],[232791,469815],[227204,453731],[199338,402819],[209341,459981],[240280,456750],[214185,431636],[234968,464275],[228945,462489],[230488,490476],[236834,466115],[243915,478479],[201628,411355],[222754,457356],[245829,478693],[220334,428343],[245348,503952],[241704,431048]],"small":[[],[463179,964116],[627744,1321079],[833060,1559216],[801358,1662001],[818547,1488220],[720778,1393406],[702941,1442358],[828453,1472749],[639790,1213061],[729370,1437515],[685166,1367200],[681851,1349238],[654936,1340243],[626588,1308557],[664610,1253080],[762126,1442543],[674090,1417845],[733513,1445623],[722608,1436146],[667428,1332661],[746975,1499015],[721695,1413683],[792246,1527574],[623859,1258986],[384803,935217],[811923,1553226],[701850,1379301],[666680,1352345],[717940,1476756],[687368,1364631],[669215,1352524],[587647,1192889],[678283,1448585],[681632,1315705],[642324,1284652],[709682,1399893],[627663,1298243],[673162,1441155],[730030,1426130],[742822,1436006],[603648,1247719],[635444,1307438],[719991,1436926],[671044,1290119],[727846,1487559],[736471,1353590]],"wide":[[],[1443175,2832561],[1291714,2768404],[1214459,2385301],[1174076,2783525],[1501540,2647103],[1254392,2429878],[1264865,2624131],[1562034,2787830],[1250004,2353279],[1372120,2722299],[1342295,2671130],[1324846,2621607],[1250008,2489010],[1156833,2422778],[1217309,2328312],[1430021,2738130],[1261359,2688541],[1395137,2746771],[1436724,2814074],[1220311,2436312],[1392797,2844455],[1427254,2834990],[1620022,3044286],[1220677,2430896],[741065,1775369],[1524222,2976596],[1389892,2778120],[1257053,2536068],[1361332,2735785],[1267241,2567421],[1308167,2696904],[1126585,2275139],[1339796,2822691],[1310717,2536553],[1236006,2486154],[1317976,2618172],[1225182,2503318],[1247476,2686693],[1470100,2827548],[1392829,2772935],[1173525,2375317],[1217560,2502034],[1324582,2646111],[1284174,2469177],[1336723,2806947],[1503067,2732950]]};
+    const seekOffsets = {"lean":[[],[77655,166238],[77579,160629],[81156,152397],[68745,139288],[78553,155459],[83300,158290],[78884,157230],[88728,157193],[69939,131761],[78579,157618],[79240,152707],[77418,152707],[76267,153212],[75563,153333],[80748,148356],[82604,159367],[73703,156535],[76069,150389],[77901,154932],[75712,155189],[80756,160175],[79975,151807],[74145,150075],[76278,150508],[37808,97107],[83561,161526],[75945,148095],[76109,157697],[73057,149049],[74757,150446],[76156,158512],[70246,139334],[65662,135889],[80130,158641],[75828,149307],[80943,160952],[75885,153585],[76034,155736],[76446,152087],[79838,159804],[68755,142311],[76817,156661],[82866,159790],[75075,142490],[81780,160570],[77424,141532]],"flow":[[],[237796,486198],[238554,485991],[231859,448366],[211801,474104],[231291,426819],[226088,438164],[239009,486995],[257216,459687],[197776,376927],[242950,491834],[235531,452967],[228112,446721],[219689,454053],[219969,452980],[236965,449614],[251581,483812],[225549,475145],[236622,472135],[246415,477484],[226477,465809],[253126,500715],[242608,476690],[243047,478918],[213703,426372],[114678,291452],[280211,526890],[229959,461498],[219288,458160],[228146,478787],[232791,469815],[227204,453731],[199338,402819],[209341,459981],[240280,456750],[214185,431636],[234968,464275],[228945,462489],[230488,490476],[236834,466115],[243915,478479],[201628,411355],[222754,457356],[245829,478693],[220334,428343],[245348,503952],[241704,431048]],"small":[[],[463179,964116],[627744,1321079],[833060,1559216],[801358,1662001],[818547,1488220],[720778,1393406],[702941,1442358],[828453,1472749],[639790,1213061],[729370,1437515],[685166,1367200],[681851,1349238],[654936,1340243],[626588,1308557],[664610,1253080],[762126,1442543],[674090,1417845],[733513,1445623],[722608,1436146],[667428,1332661],[746975,1499015],[721695,1413683],[792246,1527574],[623859,1258986],[384803,935217],[811923,1553226],[701850,1379301],[666680,1352345],[717940,1476756],[687368,1364631],[669215,1352524],[587647,1192889],[678283,1448585],[681632,1315705],[642324,1284652],[709682,1399893],[627663,1298243],[673162,1441155],[730030,1426130],[742822,1436006],[603648,1247719],[635444,1307438],[719991,1436926],[671044,1290119],[727846,1487559],[736471,1353590]],"wide":[[],[1443175,2832561],[1291714,2768404],[1214459,2385301],[1174076,2783525],[1501540,2647103],[1254392,2429878],[1264865,2624131],[1562034,2787830],[1250004,2353279],[1372120,2722299],[1342295,2671130],[1324846,2621607],[1250008,2489010],[1156833,2422778],[1217309,2328312],[1430021,2738130],[1261359,2688541],[1395137,2746771],[1436724,2814074],[1220311,2436312],[1392797,2844455],[1427254,2834990],[1620022,3044286],[1220677,2430896],[741065,1775369],[1524222,2976596],[1389892,2778120],[1257053,2536068],[1361332,2735785],[1267241,2567421],[1308167,2696904],[1126585,2275139],[1339796,2822691],[1310717,2536553],[1236006,2486154],[1317976,2618172],[1225182,2503318],[1247476,2686693],[1470100,2827548],[1392829,2772935],[1173525,2375317],[1217560,2502034],[1324582,2646111],[1284174,2469177],[1336723,2806947],[1503067,2732950]]};
     const initBytes = size => Uint8Array.from(atob(headers[size]), ch=>ch.charCodeAt(0));
     let align=true, lastJump=-Infinity, lastTrim=0, running=null, stopped=false;
     let reconnectAt=0, restarts=0, offline=false;
@@ -1354,7 +1356,7 @@ html.nature-open {overflow:hidden}
         track.clean=null;
       }
       if (film && !film.paused) film.pause();
-      if (reset) frame.classList.remove('filming','first-swell');
+      if (reset) frame.classList.remove('filming','first-swell','resume-cut');
       else frame.classList.remove('first-swell');
       align=true;
     }
@@ -1407,6 +1409,7 @@ html.nature-open {overflow:hidden}
       interrupt(s);
       small=size!=='wide';
       s.size=size;
+      s.switched=true;
       s.initialised=false;
       s.fast=0;
       s.slow=0;
@@ -1422,7 +1425,10 @@ html.nature-open {overflow:hidden}
       if (!['lean','flow','small','wide'].includes(s.size) || !/^\d{2}\.m4s$/.test(file)) throw Error('Invalid film asset');
       const urgent=engaged && (light(s.size) || (animate() && !limited)) &&
         start(parseInt(file,10))<=position()+2;
-      const response = await fetch(filmRoot + s.size + '/' + file, {
+      // Keep the new first three lean groups and their byte offsets together,
+      // even if a returning tablet has the previous encoding in its cache.
+      const revision=s.size==='lean' && file<='02.m4s' ? '?v=3' : '';
+      const response = await fetch(filmRoot + s.size + '/' + file + revision, {
         signal:controller.signal, credentials:'same-origin', mode:'same-origin',
         headers:offset?{Range:'bytes='+offset+'-'}:undefined,
         cache:s.errors?'reload':'force-cache', priority:urgent?'auto':'low', redirect:'error'
@@ -1453,11 +1459,46 @@ html.nature-open {overflow:hidden}
         s.initialised=false;
       }
     }
+    // navigator.connection can describe yesterday's mobile link. Measure
+    // the first completed groups, including pre-roll before the user taps.
+    // Never restart the visible shot or promote on an HTTP cache hit.
+    function openingUpgrade(s,i,began,now,total) {
+      if (s.switched || s.size==='wide' || s.next || limited || s.lowMemory ||
+          i>2 || position()>=8 || s.retarget || total<40000 || restarts ||
+          !contains(s.buffer.buffered,position()+1)) return false;
+      const suffix='/'+filmRoot+s.size+'/'+filename(i);
+      const rows=performance.getEntriesByType?.('resource') || [];
+      let rate=0;
+      for (let k=rows.length-1;k>=0;k--) {
+        const row=rows[k];
+        if (!row.name.split('?')[0].endsWith(suffix) || row.responseEnd<began) continue;
+        // A local revalidation may report just the response headers.
+        if (!(row.transferSize>300) || row.encodedBodySize!==total) return false;
+        const elapsed=row.responseEnd-row.responseStart;
+        if (elapsed>0) rate=total/Math.max(elapsed, (now-began)*.40, 12);
+        break;
+      }
+      // Browsers without a resource entry need a meaningful wire interval.
+      if (!rate && now-began>=30) rate=total/(now-began);
+      // With a complete six-second segment in hand, the next key has
+      // room to arrive on a moderate connection. On a short opener,
+      // require more margin for audio, latency and variable frame sizes.
+      const buffered=i>0 && contains(s.buffer.buffered,position()+4);
+      const size=rate>=(buffered?920:1080) && !halfRate && preferWide() ? 'wide' :
+        rate>=(buffered?435:500) && !halfRate && light(s.size) ? 'small' :
+        rate>=(buffered?157:182) && s.size==='lean' ? 'flow' : null;
+      return size && selectSize(s,size);
+    }
     // Overlap at most one request on high-latency links. Two sequential
     // round trips can outlast the two-second opening and starve the next cut.
     // Always append in order, even if the second response wins the race.
     function queueNext(s) {
       const i=s.loading+1;
+      // A quick opener can finish before the next round trip matters.
+      // Let it pick the next rendition instead of queuing six seconds
+      // at the old bitrate. Keep the overlap on latency-bound links.
+      if (i===1 && !s.switched && s.size!=='wide' && !limited &&
+          performance.now()-s.requestAt<195) return;
       if (s.next || offline || !engaged || !animate() || !show() || i>end ||
           start(i)>position()+8 || contains(s.buffer.buffered,start(i)+.10)) return;
       const controller=new AbortController();
@@ -1495,7 +1536,7 @@ html.nature-open {overflow:hidden}
         // never compete for a third share of a working narrow connection.
         if (frame.dataset && !s.errors) frame.dataset.stream='buffering';
         const queued=s.next?.i===i ? s.next : null;
-        const began=s.headerWait=queued?.began ?? performance.now();
+        const began=s.requestAt=s.headerWait=queued?.began ?? performance.now();
         refresh();
         // A jump to the last seconds of a six-second transfer need only
         // fetch the keyframe immediately preceding the requested lyric.
@@ -1648,9 +1689,9 @@ html.nature-open {overflow:hidden}
         if (i===end && s.source.readyState==='open' && !b.updating && contains(b.buffered,duration-1/fps)) {
           try { s.source.endOfStream(); } catch {}
         }
-        // Promote only after repeated fast transfers with twelve seconds
-        // of headroom. Include request latency in the upgrade estimate.
         const now=performance.now();
+        if (openingUpgrade(s,i,began,now,total)) return;
+        // After startup, require sustained throughput and a healthy buffer.
         if (s.size==='wide' && i===0 && now-began>1600 && !s.next && animate() &&
             !contains(b.buffered,position()+.1) && selectSize(s,'small')) return;
         if (light(s.size) && !s.next && animate() && i>0) {
@@ -1678,7 +1719,7 @@ html.nature-open {overflow:hidden}
           if (s.size==='flow' && rate && rate<128 && !contains(b.buffered,position()+5) &&
               selectSize(s,'lean')) return;
         } else if (s.size==='small' && preferWide() && !s.next && animate()) {
-          s.fast=total>985*(now-began) ? s.fast+1 : 0;
+          s.fast=now-began>20 && total>985*(now-began) ? s.fast+1 : 0;
           if (s.fast>=3 && now-s.changedAt>10000 && contains(b.buffered,position()+12) &&
               selectSize(s,'wide')) return;
         } else if (s.size==='wide' && !s.next && animate() && i>0) {
@@ -1990,6 +2031,7 @@ html.nature-open {overflow:hidden}
       if (film.seeking) return;
       if (film.readyState>=2 && !frame.classList.contains('filming')) {
         if (s.native && frame.dataset) frame.dataset.stream=s.direct?'mp4':'hls';
+        if (t>=2) frame.classList.add('resume-cut');
         frame.classList.add('filming');
         frame.classList.remove('first-swell');
       }
@@ -2287,6 +2329,7 @@ html.nature-open {overflow:hidden}
       fading?.remove();
       current?.image.remove();
       fading=current=null;
+      recoveryMotion();
     }
     function hidden() {
       return away || frame.classList.contains('filming') || document.hidden || home?.hidden ||
@@ -2303,6 +2346,7 @@ html.nature-open {overflow:hidden}
       const last=fading=current?.image;
       current=item;
       frame.append(image);
+      recoveryMotion();
       if(!motion?.matches && !song.paused && image.animate) {
         // Cross-fade decoded pictures. Release the previous texture as
         // soon as the compositor finishes, even on an interrupted fade.
@@ -2390,21 +2434,23 @@ html.nature-open {overflow:hidden}
         frame.querySelector?.('.coast-print')?.currentSrc?.includes('coast-economy.avif'));
       request(target,lean);
     }
-    // Only the low-cost standby layers need a phase. Full video frames
-    // already carry all their own movement, weather and lighting.
-    function phase() {
-      if (!frame.dataset || frame.classList.contains('filming')) return;
-      const t=song.currentTime;
-      const next=t<42.88?'dawn':t<80?'sea':t<137.62?'forest':t<151.75?'ash':
-        t<176.38?'forest':t<205.62?'ice':t<247?'settle':'touch';
-      if (frame.dataset.phase!==next) frame.dataset.phase=next;
+    // The first decoded film frame owns the transition from the poster.
+    // Never decorate an undecoded poster or cue zero, even if the audio
+    // runs first. Derive the effects from the picture actually on screen.
+    function recoveryMotion() {
+      const t=current && cues[current.index];
+      const on=Boolean(t && song.currentTime>=cues[1] && !song.paused && !song.seeking && !hidden());
+      if (on) {
+        const phase=t<27.06?'dawn':t<42.88?'gulls':t<80?'sea':t<137.62?'forest':t<151.75?'ash':
+          t<176.38?'forest':t<205.62?'ice':t<247?'settle':'touch';
+        if (frame.dataset.phase!==phase) frame.dataset.phase=phase;
+      } else if (frame.dataset.phase) delete frame.dataset.phase;
+      if (frame.classList.contains('rippling')!==on) frame.classList.toggle('rippling',on);
     }
     function sync() {
       const was=stream;
-      phase();
       stream=frame.dataset.stream;
       const off=hidden();
-      frame.classList.toggle('rippling',!off && !song.paused && !song.seeking);
       if(off || (song.paused && !song.currentTime)) {
         disarm();
         cancel();
@@ -2413,6 +2459,7 @@ html.nature-open {overflow:hidden}
         lead=0;
         return;
       }
+      recoveryMotion();
       // A real film transfer has priority. Keep the last decoded still
       // on screen until the video is visible, but free the network.
       if(was!==stream) {
@@ -2445,7 +2492,6 @@ html.nature-open {overflow:hidden}
     }
     for(const event of ['play','playing','pause','ended','emptied','seeking','seeked'])song.addEventListener(event,sync);
     song.addEventListener('timeupdate',()=>{
-      phase();
       if(stream!==frame.dataset.stream)sync();
       else if(active)draw();
     });

@@ -41,13 +41,24 @@ async function exercise() {
   if(Math.abs(rect.left-available.left)>.1 || Math.abs(rect.right-available.right)>.1 ||
     Math.abs(rect.height-rect.width*1080/2904)>.1) throw Error('Unexpected edge or aspect on the coast');
   const start=performance.now();
+  let overlay=false;
+  const watchOpening=()=>{
+    if(audio.currentTime>1)return;
+    overlay ||= frame.classList.contains('rippling') ||
+      getComputedStyle(frame,'::before').content!=='none' ||
+      getComputedStyle(el('.coast-paper'),'::after').content!=='none' ||
+      getComputedStyle(el('.coast-veil')).display!=='none';
+    requestAnimationFrame(watchOpening);
+  };
   click();
+  watchOpening();
   await until(()=>audio.currentTime>0,'Start audio');
   const firstAudio=Math.round(performance.now()-start);
   const sync=()=>v.readyState>=2&&!v.seeking&&Math.abs(v.currentTime-audio.currentTime)<.5;
   await until(()=>el('video')?.currentTime>0,'First moving frame');
   const v=el('video'),firstMotion=Math.round(performance.now()-start);
   await until(()=>audio.currentTime>3&&sync()&&!v.paused,'First boundary');
+  if(overlay) throw Error('Extra light or birds on the opening print');
   const checkFrame=()=>{
     if (v.videoHeight!==1080 || v.videoWidth<1920) throw Error('Unexpected video resolution');
     if (Math.abs(v.getBoundingClientRect().width-rect.width)>.1 ||
@@ -127,6 +138,9 @@ async function weakConnection(full,settle){
     await wait(100);
     const now=performance.now()-began;
     const video=q('video');
+    if(audio.currentTime<=1 && (frame.classList.contains('rippling') || frame.dataset.phase ||
+        getComputedStyle(q('.coast-veil')).display!=='none'))
+      throw Error('Unexpected recovery effect during the opening');
     const visible=frame.classList.contains('filming') && video?.readyState>=2;
     if(visible && !video.paused) firstMotion??=now;
     if(now>6000 && (!firstAudio || !firstMotion)) throw Error('Cold start: '+[firstAudio,firstMotion]);

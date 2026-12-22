@@ -2,6 +2,12 @@
 
 The [Philosophy of Intelligence homepage](https://www.philosophyofintelligence.life/) serves the coastal print, song, player and animation from this repository at `/music-video/`. Press Play to bring the shore to life. Choose CC for the recorded lyrics or the corner icon for full screen. Full screen keeps the same audio and video elements. Browsers without element fullscreen support expand the film within the page.
 
+## Opening and picture quality
+
+The opening print already contains the light and two gulls. Extra reflections and birds stay hidden during buffering and throughout the first shot. If playback needs the recovery pictures, reflections can start when the 4.2-second picture decodes. Recovery birds first appear at the 27.06-second lyric. The film itself carries its own continuous animation.
+
+The player checks the delivery time of the first groups and can upgrade at the two-second or eight-second boundary. It keeps the current image, audio clock and decoder during a quality change. Data Saver and hardware limits still apply. Native HLS offers the 30 fps Full HD track first. The lean video gives the gulls, spray, sky, ring and water extra detail in its first 14 seconds. Its source images contain 1080 lines, but fine detail is still limited by the available bitrate.
+
 ## Playback
 
 The camera stays fixed through the entire 276.67-second film. The song drives the film, pauses, seeks and 66 caption cues. The browser chooses a starting rendition from recent transfers, network hints and decoder support. A single MediaSource can change rendition on a closed keyframe. Native HLS uses the adaptive playlist.
