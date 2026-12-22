@@ -15,6 +15,7 @@
               <img src="music-video/assets/coast-economy.avif?v=0ab9fd4ede64" alt="">`}
             </template>
             </picture>
+            <span aria-hidden="true" class="coast-veil"><i></i><i></i><i></i></span>
           </div>
         </div>
             <!-- controls -->
@@ -59,6 +60,7 @@
         <input type="range" aria-label="Seek in True Nature" min="0" max="276.67" value="0" step="0.1">
       </div>
       <span class="nature-error" role="status"></span>
+      <a class="nature-direct" href="/music-video/">Open the full film with sound</a>
       <label class="nature-motion-choice"><input type="checkbox" autocomplete="off">Animate the landscape</label>
     </template>
     </div>
@@ -123,7 +125,7 @@
 `;
   const playerStyles = `
 /* standby:generated */
-.coast-frame.rippling{isolation: isolate;}.coast-frame.rippling:not(.filming)::before,.coast-frame.rippling:not(.filming) .coast-paper::after{content: '';position: absolute;z-index: 1;pointer-events: none;}.coast-frame.rippling:not(.filming)::before{inset: 58% 24% 19% 26%;background: radial-gradient(ellipse 7% 1.3% at 16% 38%,#fffadbbf,transparent),radial-gradient(ellipse 4% 1.6% at 29% 69%,#fff9ddad,transparent),radial-gradient(ellipse 9% 2.1% at 39% 31%,#ffffece0,transparent),radial-gradient(ellipse 4% 1.8% at 48% 45%,#fffef3d9,transparent),radial-gradient(ellipse 7% 1.2% at 57% 25%,#fffcecbb,transparent),radial-gradient(ellipse 5% 1.8% at 61% 60%,#ffffeedd,transparent),radial-gradient(ellipse 8% 1.6% at 77% 45%,#fffae2b0,transparent),radial-gradient(ellipse 4% 1.9% at 89% 72%,#ffffeeb3,transparent),radial-gradient(ellipse 28% 29% at 48% 43%,#ffefb853,transparent);animation: coast-ripples 3.7s ease-in-out -.7s infinite;}.coast-frame.rippling:not(.filming) .coast-paper::after{inset: 24% 38% 24% 9%;background: radial-gradient(ellipse 14% 19% at 77% 24%,#fffeedb8,transparent),radial-gradient(ellipse 11% 22% at 22% 62%,#fffff4aa,transparent),radial-gradient(ellipse 20% 13% at 36% 68%,#fffdee80,transparent),radial-gradient(ellipse 32% 10% at 49% 73%,#fffdf554,transparent);animation: coast-mist 7.4s ease-in-out -2s infinite alternate;}@keyframes coast-ripples{0%{opacity: 0;transform: translate3d(-1%,-12%,0)}36%{opacity: 1}67%{opacity: .52}100%{opacity: 0;transform: translate3d(1.5%,16%,0)}}@keyframes coast-mist{0%{opacity: .24;transform: translate3d(-2%,3%,0)}65%{opacity: .97}100%{opacity: .46;transform: translate3d(4%,-4%,0)}}
+.coast-frame.rippling{isolation: isolate;}.coast-frame.rippling:not(.filming)::before,.coast-frame.rippling:not(.filming) .coast-paper::after{content: '';position: absolute;z-index: 1;pointer-events: none;}.coast-frame.rippling:not(.filming)::before{inset: 58% 24% 19% 26%;background: radial-gradient(ellipse 7% 1.3% at 16% 38%,#fffadbbf,transparent),radial-gradient(ellipse 4% 1.6% at 29% 69%,#fff9ddad,transparent),radial-gradient(ellipse 9% 2.1% at 39% 31%,#ffffece0,transparent),radial-gradient(ellipse 4% 1.8% at 48% 45%,#fffef3d9,transparent),radial-gradient(ellipse 7% 1.2% at 57% 25%,#fffcecbb,transparent),radial-gradient(ellipse 5% 1.8% at 61% 60%,#ffffeedd,transparent),radial-gradient(ellipse 8% 1.6% at 77% 45%,#fffae2b0,transparent),radial-gradient(ellipse 4% 1.9% at 89% 72%,#ffffeeb3,transparent),radial-gradient(ellipse 28% 29% at 48% 43%,#ffefb853,transparent);animation: coast-ripples 3.7s ease-in-out -.7s infinite;}.coast-frame.rippling:not(.filming) .coast-paper::after{inset: 24% 38% 24% 9%;background: radial-gradient(ellipse 14% 19% at 77% 24%,#fffeedb8,transparent),radial-gradient(ellipse 11% 22% at 22% 62%,#fffff4aa,transparent),radial-gradient(ellipse 20% 13% at 36% 68%,#fffdee80,transparent),radial-gradient(ellipse 32% 10% at 49% 73%,#fffdf554,transparent);animation: coast-mist 7.4s ease-in-out -2s infinite alternate;}@keyframes coast-ripples{0%{opacity: 0;transform: translate3d(-1%,-12%,0)}36%{opacity: 1}67%{opacity: .52}100%{opacity: 0;transform: translate3d(1.5%,16%,0)}}@keyframes coast-mist{0%{opacity: .24;transform: translate3d(-2%,3%,0)}65%{opacity: .97}100%{opacity: .46;transform: translate3d(4%,-4%,0)}}.coast-veil{display:none}@media (prefers-reduced-motion:no-preference){.coast-frame.rippling:not(.filming) .coast-veil{display:block;position:absolute;inset:0;z-index:2;pointer-events:none;}}.coast-veil::before,.coast-veil::after{content:'';position:absolute;}.coast-veil::before{left:52%;top:62%;width:45%;height:14%;background: radial-gradient(ellipse 27% 4% at 35% 43%,#fffef0e0,transparent),radial-gradient(ellipse 18% 2% at 30% 49%,#5864657a,transparent),radial-gradient(ellipse 18% 4% at 69% 66%,#ffffecc9,transparent),radial-gradient(ellipse 21% 8% at 25% 63%,#fefce3a4,transparent);animation:inlet 5.9s ease-in-out -1s infinite;}[data-phase=sea] .coast-veil::before{animation-duration:3.6s}[data-phase=ice] .coast-veil::before{animation-duration:8.7s}@keyframes inlet{0%,100%{opacity:.16;transform:translate(2%,-34%) scale(.75)}38%{opacity:.94;transform:translate(-5%,25%) scale(1.1) rotate(-4deg)}61%{opacity:.53;transform:translate(-6%,33%) rotate(-5deg)}}.coast-veil i{display:none}[data-phase=dawn] .coast-veil i,[data-phase=ice] .coast-veil i,[data-phase=settle] .coast-veil i{position:absolute;display:block;width:1.52%;height:4%;left:56%;top:13%;background: radial-gradient(ellipse 9% 9% at 86% 46%,#504538 77%,transparent),radial-gradient(ellipse 40% 9% at 50% 51%,#403a33 65%,transparent);animation:coast-glide 8.1s linear -1.8s infinite;}.coast-veil i:nth-child(2){left:59%;top:18%;animation-delay:-.8s;--beat:3.4s;}.coast-veil i:last-child{left:61%;top:11%;animation-delay:-2s;--beat:3.8s;}.coast-veil i::before,.coast-veil i::after{content:'';position:absolute;width:90%;height:75%;left:-3%;top:-25%;background:#443b32;clip-path:polygon(0 4%,36% 17%,57% 37%,88% 99%,66% 100%,48% 53%,30% 26%);transform-origin:70% 100%;animation:gull-wing var(--beat,3.1s) ease-in-out -.35s infinite;}.coast-veil i::after{--side:-.64;opacity:.77}@keyframes gull-wing{0%,19%,38%,100%{transform:scale(var(--side,1),.95)}9%,28%{transform:scale(var(--side,1),-.61)}52%,84%{transform:scale(var(--side,1),.28)}}@keyframes coast-glide{0%{opacity:0;transform:rotate(-12deg)}11%,79%{opacity:.85}38%{transform:translate(1010%,-170%) rotate(-4deg)}72%{transform:translate(1910%,32%) rotate(6deg)}100%{opacity:0;transform:translate(2660%,-32%)}}.coast-veil::after{inset:10% 40% 36.5%;background:radial-gradient(var(--sun,#ffeeba9c),transparent 52%,#ffdc8324 65%,transparent 70%);animation:shore-light 4.6s ease-in-out -1s infinite alternate;}[data-phase=sea] .coast-veil{--sun:#99e9fa65}[data-phase=forest] .coast-veil{--sun:#d9faac64}[data-phase=ash] .coast-veil{--sun:#eb79385c}[data-phase=ice] .coast-veil{--sun:#dcf8ff9c}[data-phase=settle] .coast-veil{--sun:#ffcb7666}[data-phase=touch] .coast-veil{--sun:#fffcebb0}@keyframes shore-light{from{opacity:.36;transform:scale(.46)}to{opacity:.96;transform:scale(1)}}
 /* standby:end */
 .coast-cue {
   display:block; position:absolute; inset:0; width:100%; height:100%;
@@ -161,6 +163,11 @@ body[data-view="practice"] .site-music-panel .site-music{margin-top:0;margin-bot
 .nature-track::after { content: ''; position: absolute; left: var(--position,0%); top: 2px; height: 28px; width: 2px; background: #44240e; }
 .nature-track input { position: absolute; inset: 0; margin: 0; padding: 0; height: 100%; opacity: 0; cursor: pointer; z-index: 1; }
 .nature-track:focus-within { outline: 2px solid #785120; }
+.nature-direct {display:none}
+.nature-error:not(:empty) + .nature-direct,
+.coast-stack:has(.coast-frame:is([data-stream="stills"],[data-stream="stalled"])) .nature-direct {
+  display:block;margin:4px auto 10px;text-align:center;color:#603912;font:16px/1.5 var(--serif)
+}
 .nature-error:not(:empty) { display: block; margin: 0 12px 10px 45px; font-size: 13px; }
 @media(max-width:310px) { .nature-play {font-size:18px} .nature-clock {right:7px} }
 html.pwa-standalone #site-music-panel,
@@ -535,7 +542,7 @@ html.nature-open {overflow:hidden}
         if (!restart && !audio.error && !hung) return false;
         if (pacing) cancelPacing();
         if (localSong) {
-          window.URL.revokeObjectURL(localSong);
+          if (localSong.startsWith('blob:')) window.URL.revokeObjectURL(localSong);
           localSong = null;
         }
         resume ??= audio.currentTime;
@@ -543,7 +550,24 @@ html.nature-open {overflow:hidden}
         restart = false;
         return true;
       }
+      let triedAAC=false;
       function interrupted() {
+        if (wanted && !triedAAC && !isOffline() &&
+            audio.canPlayType?.('audio/mp4; codecs="mp4a.40.2"')) {
+          triedAAC=true;
+          resume ??= audio.currentTime || 0;
+          if (recovery) {
+            clearTimeout(recovery.timer);
+            recovery.controller?.abort();
+            recovery=null;
+          }
+          if (pacing) cancelPacing();
+          if (localSong?.startsWith('blob:')) window.URL.revokeObjectURL(localSong);
+          localSong='music-video/stream/true-nature-c5edf6a42778.mp4';
+          restart=false;
+          play();
+          return;
+        }
         restart = true;
         stop('Playback interrupted. Tap play to retry.');
       }
@@ -659,7 +683,12 @@ html.nature-open {overflow:hidden}
             // video key a head start while more than three seconds remain.
             const opening = !target && task.offset === wire.first && !retries &&
               document.querySelector?.('.coast-frame')?.dataset?.stream === 'buffering';
-            const lead = isOffline() ? .25 : document.hidden ? 20 : opening ? 3 : 4.5;
+            // Once the film has a running start, build a larger reserve for
+            // brief mobile outages. Ramp up over two ranges so a new seek
+            // or the first HD keyframe still gets a clear network slot.
+            const running = Math.max(0, audio.currentTime - task.target);
+            const reserve = 4.5 + Math.min(6,Math.max(0,running-6)*.5);
+            const lead = isOffline() ? .25 : document.hidden ? 20 : opening ? 3 : reserve;
             // A paused seek may load one passage. Retries and prefetches
             // after a pause wait for the next explicit Play gesture.
             if (!wanted && (!first || retries)) return;
@@ -790,6 +819,13 @@ html.nature-open {overflow:hidden}
           });
           if (task !== recovery) return;
           const range = response.headers?.get('Content-Range');
+          // Both native sources failed and the independent GET confirmed
+          // the file is missing. Try the muxed recording without backoff.
+          if ((response.status===404 || response.status===410) &&
+              !triedAAC && audio.canPlayType?.('audio/mp4; codecs="mp4a.40.2"')) {
+            interrupted();
+            return;
+          }
           if ([403,404,408,500,502,503,504].includes(response.status) && !response.headers?.get('Retry-After')) {
             throw new TypeError('Temporary failure');
           }
@@ -967,6 +1003,7 @@ html.nature-open {overflow:hidden}
       });
       toggle.addEventListener('click', () => {
         if (wanted) { stop(); return; }
+        triedAAC=false;
         if (paceFirst) {
           paceFirst = false;
           wanted = true;
@@ -1250,6 +1287,24 @@ html.nature-open {overflow:hidden}
     const initBytes = size => Uint8Array.from(atob(headers[size]), ch=>ch.charCodeAt(0));
     let align=true, lastJump=-Infinity, lastTrim=0, running=null, stopped=false;
     let reconnectAt=0, restarts=0, offline=false;
+    // Same timestamps, native H.264 decoding. This path needs neither HLS
+    // support nor access to fragment URLs or MediaSource blob URLs.
+    const directURL='music-video/stream/true-nature-c5edf6a42778.mp4';
+    let directRetry=0, retryMotionAt=0;
+    const canDirect=()=>film?.canPlayType?.('video/mp4; codecs="avc1.640028"') ||
+      film?.canPlayType?.('video/mp4');
+    function direct(s) {
+      if (!s || track!==s || s.direct || !canDirect() || performance.now()<directRetry) return false;
+      dispose();
+      sleep(true);
+      const fresh=track={native:true,direct:true,size:'mp4',changedAt:performance.now()};
+      small=true;
+      if (frame.dataset) frame.dataset.stream='buffering';
+      film.preload='auto';
+      film.src=directURL;
+      if (animate() && fresh===track) run();
+      return true;
+    }
     // The grouped transfers contain a new closed keyframe every two
     // seconds. The two decoders share a display width, so key cost by size.
     // Learn the cost from completed running seeks only. Paused frame
@@ -1319,6 +1374,10 @@ html.nature-open {overflow:hidden}
     }
     function fallback(s) {
       if (s !== track) return;
+      // A broken native playlist, disabled blob URLs or repeated MSE
+      // failures must not leave the song permanently in the print viewer.
+      if (s.direct) directRetry=performance.now()+30000;
+      else if ((restarts>=1 || (small && !film.canPlayType('application/vnd.apple.mpegurl'))) && direct(s)) return;
       dispose();
       if (frame.classList.contains('filming')) sleep(true);
       else align=true;
@@ -1570,7 +1629,10 @@ html.nature-open {overflow:hidden}
         if (s.size==='lean' && i>0 && animate() && !s.retarget && i<end &&
             position()>=start(i+1) && !contains(b.buffered,position())) {
           if (performance.now()-began>7200) s.misses=(s.misses||0)+1;
-          if (s.misses>=2) { usePrints();return; }
+          if (s.misses>=2) {
+            if (!offline && direct(s)) return;
+            usePrints();return;
+          }
           // A cold jump may cost a whole round trip before the first
           // packet arrives. Rejoin on the next key before giving up.
           s.joinTime=Math.min(276,Math.ceil((position()+.45)/2)*2);
@@ -1615,6 +1677,7 @@ html.nature-open {overflow:hidden}
         if (frame.dataset) delete frame.dataset.stream;
         s.next?.controller.abort();
         s.next=null;
+        if (show() && s.errors>=4 && !offline && direct(s)) return;
         if (show() && s.size==='wide' && selectSize(s,'small')) return;
         if (show() && s.errors>=2 && s.size!=='lean' && selectSize(s,'lean')) return;
         interrupt(s);
@@ -1681,10 +1744,8 @@ html.nature-open {overflow:hidden}
       }
       const rate=sample ? sample.encodedBodySize/(sample.responseEnd-sample.responseStart) :
         net?.downlink>0 ? net.downlink*125 : /(?:3g|2g)$/.test(net?.effectiveType) ? 110 : Infinity;
-      // Below the combined cost of the lightest movie and the music,
-      // reserve the soundtrack and switch to the timed 1080-line prints.
-      // Require corroboration: the script can share the link with HTML.
-      if (rate<46 && net?.downlink>0 && net.downlink<.38) return 'stills';
+      // A saved mobile estimate can outlive the connection it describes.
+      // Measure a real 44 KB HD opener before deciding motion is unavailable.
       if (limited || rate<196) return 'lean';
       if (halfRate || rate<431) return 'flow';
       return rate<1100 || !preferWide() ? 'small' : 'wide';
@@ -1693,11 +1754,13 @@ html.nature-open {overflow:hidden}
       dispose();
       sleep(true);
       stopped=true;
+      // Probe again on the song clock. Android can switch networks without
+      // firing online or connection.change. A seek or Play retries sooner.
+      retryMotionAt=performance.now()+12000;
       if (frame.dataset) frame.dataset.stream='stills';
     }
     function openStream(native=false) {
       const size=firstSize();
-      if (size==='stills') { usePrints(); return; }
       small=size!=='wide';
       if (!film) {
         film=document.createElement('video');
@@ -1738,7 +1801,10 @@ html.nature-open {overflow:hidden}
         changedAt:performance.now(),fast:0,slow:0,dropWindows:0,retarget:false};
       film.preload='auto';
       if (native || !supported(mime)) {
-        if (!film.canPlayType('application/vnd.apple.mpegurl')) {usePrints();return;}
+        if (!film.canPlayType('application/vnd.apple.mpegurl')) {
+          if (!direct(s)) usePrints();
+          return;
+        }
         s.native=true;
         // A native stall can be caused by the link as well as the decoder.
         // Retry at the lowest 1080p rate even on phones already using a
@@ -1780,6 +1846,7 @@ html.nature-open {overflow:hidden}
           if (e.name==='NotAllowedError') {
             denied=true;
             suspend(true);
+            if (frame.dataset) frame.dataset.stream='stills';
           } else fallback(s);
         }).finally(()=>{if (running===s) running=null;});
       } catch {running=null; fallback(s);}
@@ -1794,8 +1861,14 @@ html.nature-open {overflow:hidden}
       if (!audio || !engaged || denied) return;
       if (audio.ended || (!audio.currentTime && audio.paused) || !allowed()) { suspend(true);return; }
       if (stopped) {
-        if (frame.dataset && frame.dataset.stream!=='stills') frame.dataset.stream='stills';
-        return;
+        if (offline || !inView() || !animate() || performance.now()<retryMotionAt ||
+            !(supported(codec.small) || canDirect() || film?.canPlayType('application/vnd.apple.mpegurl'))) {
+          if (frame.dataset && frame.dataset.stream!=='stills') frame.dataset.stream='stills';
+          return;
+        }
+        stopped=false;
+        reconnectAt=0;
+        align=true;
       }
       if (!show()) {suspend();return;}
       if (audio.seeking) {
@@ -1892,6 +1965,7 @@ html.nature-open {overflow:hidden}
       }
       if (film.seeking) return;
       if (film.readyState>=2 && !frame.classList.contains('filming')) {
+        if (s.native && frame.dataset) frame.dataset.stream=s.direct?'mp4':'hls';
         frame.classList.add('filming');
         frame.classList.remove('first-swell');
       }
@@ -1960,6 +2034,11 @@ html.nature-open {overflow:hidden}
         }
       } else s.frozenAt=null;
       if (offline) return;
+      // A filter or stalled connection can leave several fragment requests
+      // open without a single byte. Do not spend four timeouts on silence.
+      if (!s.native && s.frozenAt!=null && now-s.frozenAt>4500 &&
+          !contains(s.buffer?.buffered || film.buffered,position()) && s.headerWait!=null &&
+          now-s.headerWait>2000 && direct(s)) return;
       // A decoder can remain in "seeking" or "waiting" indefinitely
       // despite having the requested footage. Bound recovery and keep
       // the audio clock running throughout it.
@@ -2018,7 +2097,7 @@ html.nature-open {overflow:hidden}
       const prime=()=>{
         if (!engaged && !track && !limited && !offline && navigator.onLine!==false &&
             show() && !audio.currentTime && !audio.error && supported(codec.small) &&
-            firstSize()!=='stills') openStream();
+            !(net?.downlink>0 && net.downlink<.38)) openStream();
       };
       const poster=frame.querySelector?.('.coast-print');
       if (poster?.complete && poster.naturalWidth) prime();
@@ -2053,6 +2132,7 @@ html.nature-open {overflow:hidden}
       audio.addEventListener('playing',()=>{blocked=false;begin();});
       audio.addEventListener('waiting',()=>{blocked=true;sleep();});
       audio.addEventListener('seeking',()=>{
+        if (stopped) retryMotionAt=0;
         playingSeek=!audio.paused && !audio.ended;
         engaged=true;
         if (track) {track.retarget=true;track.joinAt=0;track.joinTime=0;track.misses=0;}
@@ -2266,8 +2346,18 @@ html.nature-open {overflow:hidden}
         frame.querySelector?.('.coast-print')?.currentSrc?.includes('coast-economy.avif'));
       request(target,lean);
     }
+    // Only the low-cost standby layers need a phase. Full video frames
+    // already carry all their own movement, weather and lighting.
+    function phase() {
+      if (!frame.dataset || frame.classList.contains('filming')) return;
+      const t=song.currentTime;
+      const next=t<42.88?'dawn':t<80?'sea':t<137.62?'forest':t<151.75?'ash':
+        t<176.38?'forest':t<205.62?'ice':t<247?'settle':'touch';
+      if (frame.dataset.phase!==next) frame.dataset.phase=next;
+    }
     function sync() {
       const was=stream;
+      phase();
       stream=frame.dataset.stream;
       const off=hidden();
       frame.classList.toggle('rippling',!off && !song.paused && !song.seeking);
@@ -2311,6 +2401,7 @@ html.nature-open {overflow:hidden}
     }
     for(const event of ['play','playing','pause','ended','emptied','seeking','seeked'])song.addEventListener(event,sync);
     song.addEventListener('timeupdate',()=>{
+      phase();
       if(stream!==frame.dataset.stream)sync();
       else if(active)draw();
     });
@@ -2411,7 +2502,7 @@ html.nature-open {overflow:hidden}
     }
   }
 
-  // Standalone downloads embed the print alone. They have no streaming code.
+  // The offline practice export embeds the print alone.
   if (typeof module !== 'undefined' && module.exports && typeof document === 'undefined') {
     module.exports = {
       offline: '<style>' + landscape + '</style>' + artwork.replace('<!-- controls -->', '') +

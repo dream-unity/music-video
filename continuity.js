@@ -5,6 +5,9 @@
   const active = 'c5edf6a42778';
   const retired = /^\/music-video\/assets\/film\/(e01fb26f3e11|b2fa161b098f|5205d83962ea|9a76a60ea801)\/(adaptive\.m3u8|frames\/(?:0|[1-9]\d{0,4})\.webp|stills\/(?:0|[1-9]\d{0,4})\.avif|(?:wide|small|flow|lean)\/(?:index\.m3u8|start\.mp4|init\.mp4|(?:[0-3]\d|4[0-6])\.m4s))$/;
   const root = '/music-video/assets/film/' + active + '/';
+  // The host also bridges cached, pre-split pages to this release.
+  self.trueNatureFilmRoot = root;
+  self.trueNatureWithHeader = appendHeader;
   // The same two backing vocals now enter a fraction of a second earlier
   // or later. Old tabs address their recovery pictures by the old onsets.
   const cues = {'6986':'7004','16212':'16195'};

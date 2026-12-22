@@ -1,0 +1,23 @@
+#!/bin/bash
+# Build an independently playable, range-seekable MP4 of the release. The
+# leading moov index lets the native decoder start before the download ends.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+release=$(sed -n "s|.*const filmRoot = 'music-video/assets/film/\([0-9a-f]*\)/';.*|\1|p" player.js)
+[[ "${#release}" == 12 ]]
+mkdir -p stream
+out=stream/true-nature-$release.mp4
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+d=assets/film/$release/wide
+cat "$d/start.mp4" "$d"/[0-9][0-9].m4s > "$work/master.mp4"
+ffmpeg -v error -nostdin -xerror -threads 3 -i "$work/master.mp4" -i assets/true-nature.mp3 \
+  -map 0:v:0 -map 1:a:0 -map_metadata -1 -c:v libx264 -preset medium -threads 5 \
+  -vf 'scale=1920:1080:flags=lanczos,setsar=121/80:max=200' -pix_fmt yuv420p -profile:v high -level:v 4.0 \
+  -b:v 255k -maxrate 355k -bufsize 490k -g 120 -sc_threshold 0 -flags +cgop \
+  -x264-params 'aq-mode=3:aq-strength=0.65:rc-lookahead=48:me=hex:subme=6' \
+  -video_track_timescale 15360 -c:a aac -b:a 88k -ar 48000 -ac 2 -movflags +faststart \
+  -metadata title='True Nature' "$work/direct.mp4"
+ffprobe -v error -show_entries 'stream=codec_name,nb_frames,width,height,display_aspect_ratio,duration,start_time,avg_frame_rate' -of compact "$work/direct.mp4"
+test "$(ffprobe -v error -select_streams v -show_entries stream=nb_frames -of csv=p=0 "$work/direct.mp4")" = 8300
+mv "$work/direct.mp4" "$out"

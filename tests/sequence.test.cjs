@@ -347,3 +347,35 @@ test('the 24 fps player gets the new sequence header even on a cold seek',async(
   assert.equal(+response.headers.get('content-length'),header.length+data.length);
   assert.ok(Buffer.from(await response.arrayBuffer()).equals(Buffer.concat([header,data])));
 });
+
+test('native recovery is a self-contained fast-start MP4 with the same 66 onsets',()=>{
+  const release=root.split('/').filter(Boolean).at(-1);
+  const track='stream/true-nature-'+release+'.mp4';
+  const dir=path.resolve(__dirname,'..');
+  const read=file=>fs.readFileSync(path.join(dir,file),'utf8');
+  const page=read('index.html');
+  assert.ok(page.includes('src="'+track+'"') && page.includes('href="'+track+'"'));
+  assert.ok(source.includes('music-video/'+track) && read('legacy.js').includes('music-video/'+track));
+  assert.match(page,/<video controls playsinline preload="metadata"/);
+  assert.doesNotMatch(page,/<script|autoplay/);
+  const file=fs.readFileSync(path.join(dir,track));
+  assert.equal(file.toString('ascii',4,8),'ftyp');
+  const header=file.subarray(file.indexOf('moov'),file.indexOf('mdat'));
+  for(const tag of ['avc1','mp4a','pasp'])assert.ok(header.includes(tag));
+  const avc=header.indexOf('avc1');
+  assert.deepEqual([header.readUInt16BE(avc+28),header.readUInt16BE(avc+30)],[1920,1080]);
+  assert.ok(file.length<12500000,'keep the progressive copy below 12.5 MB');
+  const cues=read('stream/lyrics.vtt').trim().split(/\n\n/).slice(1);
+  const stamp=s=>s.split(':').reduce((n,part)=>n*60+Number(part),0);
+  const sung=lines.filter(([,words])=>words);
+  assert.equal(cues.length,66);
+  let last=0;
+  cues.forEach((cue,i)=>{
+    const [n,time,text]=cue.split('\n'), [from,to]=time.split(' --> ').map(stamp);
+    assert.equal(Number(n),i+1);
+    assert.equal(text,sung[i][1]);
+    assert.ok(from>=last && to>from && Math.abs(from-sung[i][0])<.001);
+    last=to;
+  });
+  assert.ok(Math.abs(last-8300/30)<.001);
+});

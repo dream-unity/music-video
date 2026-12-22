@@ -113,7 +113,14 @@ async function weakConnection(full,settle){
   let firstAudio,firstMotion,stalls=0,drift=[],decoded=0;
   let lastClock=-1,stillSince=0,longestFreeze=0;
   audio.addEventListener('playing',()=>{firstAudio??=performance.now()-began;});
-  audio.addEventListener('waiting',()=>{if(firstAudio!=null)stalls++;});
+  const waits=[];
+  audio.addEventListener('waiting',()=>{
+    if(firstAudio==null)return;
+    stalls++;
+    const ranges=audio.buffered;
+    waits.push({at:audio.currentTime,through:ranges.length?ranges.end(ranges.length-1):0,
+      seeking:audio.seeking,state:audio.readyState});
+  });
   button.dispatchEvent(new Event('pointerdown',{bubbles:true}));
   button.click();
   while(full ? !audio.ended : audio.currentTime<24){
@@ -144,7 +151,7 @@ async function weakConnection(full,settle){
   }else button.click();
   const p95=drift.sort((a,b)=>a-b)[Math.floor(.95*drift.length)];
   const report={kbps:500,latencyMs:350,audioMs:Math.round(firstAudio),videoMs:Math.round(firstMotion),
-    settle,seconds:audio.currentTime,freezeMs:Math.round(longestFreeze),decodedAt23:decoded,stalls,p95DriftMs:Math.round(1000*p95)};
+    settle,seconds:audio.currentTime,freezeMs:Math.round(longestFreeze),decodedAt23:decoded,stalls,waits,p95DriftMs:Math.round(1000*p95)};
   if(stalls || longestFreeze>350 || decoded<280 || p95>.15 || Math.abs(firstMotion-firstAudio)>500)
     throw Error(JSON.stringify(report));
   return report;

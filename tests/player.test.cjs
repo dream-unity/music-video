@@ -279,7 +279,7 @@ function ranges(parts) {
   return {length:a.length,start:i=>a[i][0],end:i=>a[i][1]};
 }
 function camera({paused=true,t=0,reduced=false,width=1200,deviceScale=1,saveData=false,ready=4,resources=[],
-    mse=false,hd=true,hls=true,hold,stream,mediaCapabilities,network={},fail,quota,serveRanges=false,manualTimers=false,poster}={}) {
+    mse=false,hd=true,hls=true,mp4=false,hold,stream,mediaCapabilities,network={},fail,quota,serveRanges=false,manualTimers=false,poster}={}) {
   const event=(el,name)=>el.dispatchEvent(new Event(name));
   const element=(props={})=>Object.assign(new EventTarget(),{setAttribute(){},append(){}},props);
   const choice=element({checked:false}), button=element(), home=element({hidden:false});
@@ -298,7 +298,7 @@ function camera({paused=true,t=0,reduced=false,width=1200,deviceScale=1,saveData
   doc.createElement=tag=>{
     assert.equal(tag,'video');
     v=element({paused:true,playbackRate:1,readyState:0,buffered:ranges([[0,duration]]),
-      canPlayType:()=> hls?'maybe':'',play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true}});
+      canPlayType:type=>(type.startsWith('video/mp4')?mp4:hls)?'maybe':'',play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true}});
     Object.defineProperties(v,{
       src:{set(path){requests.push(path);clock=0;Object.assign(v,{paused:true,readyState:0,seeking:false,error:null})}},
       currentTime:{get:()=>clock,set:n=>{clock=n;seeks.push(n);v.seeking=true}}
@@ -1516,19 +1516,68 @@ test('a phone struggling with 30 fps keeps 1080 lines while reducing decoder loa
   assert.deepEqual(c.seeks,[]);
 });
 
-test('a severely restricted link can return from cue prints to video at the current lyric',async()=>{
+test('a stale slow-network hint still starts the light HD film without a connection event',async()=>{
   const c=camera({mse:true,paused:false,width:1280,network:{downlink:.25}});
   await new Promise(setImmediate);
-  assert.equal(c.frame.dataset.stream,'stills');
-  assert.ok(!c.audio.paused && !c.requests.length);
-  c.audio.currentTime=23;
-  c.connection.downlink=.5;
-  c.event(c.connection,'change');
-  await new Promise(setImmediate);
-  assert.equal(c.requests[1],filmRoot+'lean/04.m4s');
+  assert.equal(c.requests[1],filmRoot+'lean/00.m4s');
   c.decoded();
+  assert.ok(c.classes.has('filming') && !c.audio.paused && !c.videos[0].paused);
+  c.skip(23);
+  await new Promise(setImmediate);
+  c.advance(3.05);
+  c.decoded();
+  assert.ok(c.requests.includes(filmRoot+'lean/05.m4s'));
   assert.ok(c.classes.has('filming') && !c.videos[0].paused);
-  assert.equal(c.videos[0].currentTime,23);
+  assert.equal(c.videos[0].currentTime,26.05);
+});
+
+const directMovie='music-video/stream/true-nature-c5edf6a42778.mp4';
+test('a native MP4 decoder alone can play and seek on the current lyric',async()=>{
+  const c=camera({paused:false,t:30,hls:false,mp4:true});
+  assert.deepEqual(c.requests,[directMovie]);
+  c.loaded();c.decoded();
+  assert.equal(c.frame.dataset.stream,'mp4');
+  assert.equal(c.videos[0].currentTime,30);
+  await new Promise(setImmediate);
+  c.skip(148.2);c.decoded();
+  assert.equal(c.videos[0].currentTime,148.2);
+  assert.ok(!c.audio.paused && !c.videos[0].paused && c.videos[0].muted);
+});
+
+test('repeated HLS failure moves the same element to MP4 without restarting the song',()=>{
+  const c=camera({paused:false,t:88,mp4:true});
+  const v=c.videos[0];
+  for(let i=0;i<2;i++){v.error={};c.event(v,'error')}
+  assert.deepEqual(c.requests,[adaptivePlaylist,leanPlaylist,directMovie]);
+  c.loaded();c.decoded();
+  assert.equal(c.videos.length,1);
+  assert.equal(v.currentTime,88);
+  assert.ok(!v.paused && !c.audio.paused && c.classes.has('filming'));
+});
+
+test('a broken direct file cannot cause a tight play loop or permanently strand the listener',()=>{
+  const c=camera({paused:false,t:12,hls:false,mp4:true});
+  const v=c.videos[0];
+  v.error={};c.event(v,'error');
+  for(let i=0;i<20;i++)c.advance(.5);
+  assert.deepEqual(c.requests,[directMovie]);
+  c.advance(23);
+  c.loaded();c.decoded();
+  assert.equal(c.requests.length,2);
+  assert.equal(v.currentTime,c.audio.currentTime);
+  assert.ok(!v.paused && !c.audio.paused);
+});
+
+test('silent fragment requests release the decoder to the progressive film',async()=>{
+  const c=camera({paused:false,mp4:true,mse:true,manualTimers:true,width:375,
+    hold:(_,signal)=>new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}))});
+  await new Promise(setImmediate);
+  for(let i=0;i<24;i++)c.advance(.25);
+  assert.equal(c.requests.at(-1),directMovie);
+  c.loaded();c.decoded();
+  assert.equal(c.videos.length,1);
+  assert.ok(c.classes.has('filming') && !c.audio.paused);
+  assert.equal(c.videos[0].currentTime,c.audio.currentTime);
 });
 
 test('a browser without a film codec receives an immediate timed scene without delaying music',async()=>{

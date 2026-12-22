@@ -499,6 +499,36 @@ test('after both sources fail the next tap resumes the compact stream at the las
   assert.equal(p.error.textContent,'');
 });
 
+test('an AAC-capable device retains the playhead when every MP3 fails',()=>{
+  const p = player();
+  p.audio.canPlayType = type => type.includes('mp4a') ? 'probably' : '';
+  p.tap();p.metadata();p.playing();
+  p.audio.currentTime = 58.6;
+  p.fail();p.fail();
+  assert.equal(p.audio.src,'music-video/stream/true-nature-c5edf6a42778.mp4');
+  p.metadata();p.playing();
+  assert.equal(p.audio.currentTime,58.6);
+  assert.equal(p.error.textContent,'');
+  p.fail();
+  assert.equal(p.requests.length,3);
+  assert.ok(p.error.textContent);
+  p.tap();
+  assert.equal(p.audio.src,primary);
+});
+
+test('a confirmed missing recording tries native AAC without waiting for MP3 retries',async()=>{
+  const p=player({ordinaryGet:true});
+  p.audio.canPlayType = type => type.includes('mp4a') ? 'probably' : '';
+  p.tap();p.fail();p.fail();
+  p.downloads[0].finish(404);
+  await settle();
+  assert.equal(p.audio.src,'music-video/stream/true-nature-c5edf6a42778.mp4');
+  assert.equal(p.downloads.length,1);
+  p.metadata();p.playing();
+  p.tick(1000);
+  assert.ok(!p.audio.paused && !p.error.textContent);
+});
+
 test('a browser permission rejection leaves a working play button without automatic retries', async () => {
   const p = player();
   p.tap();
@@ -1200,7 +1230,7 @@ test('low bandwidth ranges pace the complete MP3 to the real clock, with no fetc
   assert.equal(p.audio.paused,true);
   p.tap();
   p.playing();
-  let answered=1;
+  let answered=1, reserve=0;
   for (let step=1; step<=552; ++step) {
     p.audio.currentTime = step/2;
     fire(p.audio,'timeupdate');
@@ -1208,13 +1238,16 @@ test('low bandwidth ranges pace the complete MP3 to the real clock, with no fetc
     assert.ok(p.audio.buffered.end(0) >= p.audio.currentTime);
     if (p.downloads.length > answered) {
       assert.equal(p.downloads.length,++answered);
-      assert.ok(p.audio.buffered.end(0) - p.audio.currentTime <= 4.5);
+      const lead=p.audio.buffered.end(0)-p.audio.currentTime;
+      assert.ok(lead<=(step<=12 ? 4.5 : 10.5));
+      reserve=Math.max(reserve,lead);
       answerRange(p);
       await settle();
     }
   }
   assert.equal(p.decoder.received,recordingBytes);
   assert.equal(p.decoder.complete,true);
+  assert.ok(reserve>=10,'the running player has a reserve for mobile handover');
   assert.equal(p.requests.length,2,'the only extra play came from the explicit resume');
   assert.equal(p.error.textContent,'');
 });
