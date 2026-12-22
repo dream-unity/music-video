@@ -52,11 +52,17 @@ CHROME_BIN=/path/to/chrome python3 studio/stage-player.py ../shore-build/studio/
 The script creates an isolated copy of the existing player and builds four streams. It checks all 47 transfers and 139 seek points per stream, both formats of all 80 recovery prints and the three audio durations. It opens the temporary player locally in Chrome. The temporary copy is removed afterward unless the command includes `--keep`. The script has no deployment step.
 
 
+### Preserving detail in the release
+
+Encode the 2904 × 1080 master at 30 fps from the three locked sources. The part encoder uses CRF 11 and a 42 Mbps peak. Keep this master as the source for the adaptive streams, stills and direct MP4. The wide stream uses the full native image. The smaller encodes apply the scene timings in `detail_map` as quantizer adjustments in the 1920 × 1080 coded frame. These instructions change where the encoder spends bits without adding layers over the illustration.
+
+For the lean stream, `opening.sh` protects the first two seconds of motion. Then `shore-detail.sh` uses 20 seconds of source to calculate rates and replaces just seconds 2–14. It verifies the decoder configuration and timestamps before replacement. The stage recalculates bandwidths, seek offsets and the release identifier after these passes. Use an FFmpeg build with libx264, addroi, sendcmd and streamselect.
+
 ### Release checks
 
 1. Run the staging command with `--keep`. It verifies all MP3 durations, the complete decoder and presentation timelines, the coded and displayed geometry, and real Chrome playback on two viewports.
 2. Copy the versioned film directory, player, and tests from the same stage. The two-second opener has its own rate budget and passes the same decoder-header checks as the longer segments. The stage records the measured compact opener length in the player so it can judge whether a switch will finish before the next keyframe.
-3. Move earlier film trees out of the public path before running `node studio/continuity.cjs`. Keep the previous ID first in the list of retired players in `continuity.js`. The script prepares native playlists and the first 26 seconds of the replacement film for the previous player and eight seconds for three earlier versions. The service worker directs later requests to the current release. Check header compatibility and combined checkout size before publishing.
+3. Move earlier film trees out of the public path before running `node studio/continuity.cjs`. Keep the previous ID first in the list of retired players in `continuity.js`. The script prepares native playlists and the first 26 seconds of the replacement film for the previous player and eight seconds for four earlier versions. The service worker directs later requests to the current release. Check header compatibility and combined checkout size before publishing.
 4. Run `node --test tests/*.test.cjs` at the repository root. The tests include rejected range requests, offline handovers, delayed responses, missing media, aspect ratios, adaptive switching and all 66 phrase starts.
 5. Advance the host pin and rebuild the cache keys together. Run the host tests and the browser check. Verify the public HTTPS media with the hosted media workflow after deployment.
 

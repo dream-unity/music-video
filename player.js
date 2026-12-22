@@ -42,6 +42,10 @@
       </button>
       <span class="nature-clock">4:37</span>
       <div class="nature-tools">
+        <button type="button" class="nature-detail" aria-pressed="false" hidden
+                title="Prefer higher picture quality (uses more data)" aria-label="Prefer higher picture quality (uses more data)">
+          <span aria-hidden="true">HD</span>
+        </button>
         <button type="button" class="nature-cc" title="Show lyrics" aria-label="Lyrics" aria-pressed="false">
           <svg width="21" height="17" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
             <rect x="1" y="2" width="20" height="14" rx="2"/>
@@ -203,6 +207,8 @@ body.pwa-standalone #site-music-panel { display: none !important; }
   width:36px;height:41px;display:grid;place-items:center;padding:0;border:none;
   border-radius:5px;background:none;color:#665239;cursor:pointer;touch-action:manipulation;
 }
+.nature-tools button[hidden] {display:none}
+.nature-detail span {border:1.5px solid currentColor;border-radius:2px;padding:1px 2px;font:700 11px/1 system-ui,sans-serif;letter-spacing:.03em}
 .nature-tools button:is(:hover,:focus-visible) {color:#3a2711;background:#80501a20}
 .nature-tools button[aria-pressed=true] {color:#fff8ed;background:#775020}
 .nature-tools button:focus-visible {outline:2px solid currentColor;outline-offset:-3px}
@@ -269,6 +275,27 @@ html.nature-open {overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){
   .nature-theatre .coast-stack {--controls:144px}
+}
+/* Preserve room for the song title, time and three touch targets. */
+#site-music-panel:has(.nature-detail:not([hidden])) {width:min(360px,96vw)}
+.nature-theatre .coast-stack #site-music-panel:has(.nature-detail:not([hidden])) {width:min(360px,98%)}
+.music-player-window {container-type:inline-size}
+@container (max-width:342px) {
+  .music-player-window .nature-play span {font-size:17px;left:78px}
+  .nature-tools {right:39px;gap:0}
+  .nature-tools button {width:32px}
+  .music-player-window .nature-clock {right:6px;font-size:12px}
+}
+@container (max-width:302px) {
+  .music-player-window .nature-play span {font-size:15px;left:74px}
+  .nature-tools button {width:29px}
+}
+@container (max-width:280px) {
+  .nature-tools {right:2px}
+  .music-player-window .nature-clock {display:none}
+}
+@container (max-width:244px) {
+  .music-player-window .nature-play span {display:none}
 }
 @media print { .site-music { display: none; } }
 `;
@@ -565,7 +592,7 @@ html.nature-open {overflow:hidden}
           }
           if (pacing) cancelPacing();
           if (localSong?.startsWith('blob:')) window.URL.revokeObjectURL(localSong);
-          localSong='music-video/stream/true-nature-c5edf6a42778.mp4';
+          localSong='music-video/stream/true-nature-7986d01885e0.mp4';
           restart=false;
           play();
           return;
@@ -1240,9 +1267,9 @@ html.nature-open {overflow:hidden}
     const net = navigator.connection;
     // Respect Data Saver. A browser's old cellular speed estimate can stick
     // after switching to fast Wi-Fi. Measure the actual transfers instead.
-    let limited=Boolean(net?.saveData);
+    let detail=false, limited=Boolean(net?.saveData);
     // Keep the playlist, decoder header and every frame on the same film revision.
-    const filmRoot = 'music-video/assets/film/c5edf6a42778/';
+    const filmRoot = 'music-video/assets/film/7986d01885e0/';
     if(frame.dataset)frame.dataset.frames=filmRoot+'frames/';
     const fps=30, duration=8300/fps, end=46;
     const part = t => t < 2 ? 0 : Math.min(end, 1 + Math.floor((t-2)/6));
@@ -1258,7 +1285,7 @@ html.nature-open {overflow:hidden}
     const wideSupported = !window.MediaSource || supported(codec.wide);
     let weakDecoder=false, halfRate=false, rateTrial=false, deviceLimit=false;
     const preferWide = () => wideSupported && !weakDecoder && !limited &&
-      (innerWidth>=900 || (innerWidth>=680 && innerWidth*(window.devicePixelRatio||1)>=1360));
+      (detail || innerWidth>=900 || (innerWidth>=680 && innerWidth*(window.devicePixelRatio||1)>=1360));
     let small=!preferWide(), blocked=false, denied=false;
     // This probe runs off the critical path. A missing API or an uncertain
     // prediction must never delay a tap or disable hardware that works.
@@ -1284,14 +1311,14 @@ html.nature-open {overflow:hidden}
     }
     // Keep the zero-origin decoder headers in the page. No extra
     // round trip on Play, a seek, or a change of resolution.
-    const headers = {"lean":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzhtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACO3RyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAadtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFSbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEnN0YmwAAADGc3RzZAAAAAAAAAABAAAAtmF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAHgAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA8YXZjQwFkACj/4QAhZ2QAKKzTAeAIn5f/AHkAUGoEBAKAAAADAIAAAA8HjBicAQAEaOrvLP34+AAAAAAQcGFzcAAAAHkAAABQAAAAFGJ0cnQAAL5uAASzIAAEgFgAAAAQc3R0cwAAAAAAAAAAAAAAEHN0c2MAAAAAAAAAAAAAABRzdHN6AAAAAAAAAAAAAAAAAAAAEHN0Y28AAAAAAAAAAAAAAChtdmV4AAAAIHRyZXgAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAAABhdWR0YQAAAFltZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAACxpbHN0AAAAJKl0b28AAAAcZGF0YQAAAAEAAAAATGF2ZjYxLjcuMTAz","flow":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzhtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACO3RyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAadtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFSbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEnN0YmwAAADGc3RzZAAAAAAAAAABAAAAtmF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAHgAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA8YXZjQwFkACj/4QAhZ2QAKKzTAeAIn5f/AHkAUGoEBAKAAAADAIAAAA8HjBicAQAEaOrvLP34+AAAAAAQcGFzcAAAAHkAAABQAAAAFGJ0cnQAAmJaAA9CQAANu6AAAAAQc3R0cwAAAAAAAAAAAAAAEHN0c2MAAAAAAAAAAAAAABRzdHN6AAAAAAAAAAAAAAAAAAAAEHN0Y28AAAAAAAAAAAAAAChtdmV4AAAAIHRyZXgAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAAABhdWR0YQAAAFltZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAACxpbHN0AAAAJKl0b28AAAAcZGF0YQAAAAEAAAAATGF2ZjYxLjcuMTAz","small":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzptb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACPXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAaltZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFUbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABFHN0YmwAAADIc3RzZAAAAAAAAAABAAAAuGF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAHgAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA+YXZjQwFkACj/4QAiZ2QAKKzZQHgCJ+X/wB5AFBqBAQCgAAADACAAAAeB4wYywAEABWjr7LIs/fj4AAAAABBwYXNwAAAAeQAAAFAAAAAUYnRydAAH0fQAMNQAACky4AAAABBzdHRzAAAAAAAAAAAAAAAQc3RzYwAAAAAAAAAAAAAAFHN0c3oAAAAAAAAAAAAAAAAAAAAQc3RjbwAAAAAAAAAAAAAAKG12ZXgAAAAgdHJleAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAAAAAGF1ZHRhAAAAWW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAAAQAAAABMYXZmNjEuNy4xMDM=","wide":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzZtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACOXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAaVtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFQbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEHN0YmwAAADEc3RzZAAAAAAAAAABAAAAtGF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAALWAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA6YXZjQwFkADL/4QAeZ2QAMqzZQC2AieWXAWoEBAKAAAADAIAAAB4HjBjLAQAFaOvssiz9+PgAAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0ABDI4ABktUAAT1iAAAAAEHN0dHMAAAAAAAAAAAAAABBzdHNjAAAAAAAAAAAAAAAUc3RzegAAAAAAAAAAAAAAAAAAABBzdGNvAAAAAAAAAAAAAAAobXZleAAAACB0cmV4AAAAAAAAAAEAAAABAAAAAAAAAAAAAAAAAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2MS43LjEwMw=="};
-    const seekOffsets = {"lean":[[],[77655,166238],[77579,160629],[81156,152397],[68745,139288],[78553,155459],[83300,158290],[78884,157230],[88728,157193],[69939,131761],[78579,157618],[79240,152707],[77418,152707],[76267,153212],[75563,153333],[80748,148356],[82604,159367],[73703,156535],[76069,150389],[77901,154932],[75712,155189],[80756,160175],[79975,151807],[74145,150075],[76278,150508],[37808,97107],[83561,161526],[75945,148095],[76109,157697],[73057,149049],[74757,150446],[76156,158512],[70246,139334],[65662,135889],[80130,158641],[75828,149307],[80943,160952],[75885,153585],[76034,155736],[76446,152087],[79838,159804],[68755,142311],[76817,156661],[82866,159790],[75075,142490],[81780,160570],[77424,141532]],"flow":[[],[237796,486198],[238554,485991],[231859,448366],[211801,474104],[231291,426819],[226088,438164],[239009,486995],[257216,459687],[197776,376927],[242950,491834],[235531,452967],[228112,446721],[219689,454053],[219969,452980],[236965,449614],[251581,483812],[225549,475145],[236622,472135],[246415,477484],[226477,465809],[253126,500715],[242608,476690],[243047,478918],[213703,426372],[114678,291452],[280211,526890],[229959,461498],[219288,458160],[228146,478787],[232791,469815],[227204,453731],[199338,402819],[209341,459981],[240280,456750],[214185,431636],[234968,464275],[228945,462489],[230488,490476],[236834,466115],[243915,478479],[201628,411355],[222754,457356],[245829,478693],[220334,428343],[245348,503952],[241704,431048]],"small":[[],[463179,964116],[627744,1321079],[833060,1559216],[801358,1662001],[818547,1488220],[720778,1393406],[702941,1442358],[828453,1472749],[639790,1213061],[729370,1437515],[685166,1367200],[681851,1349238],[654936,1340243],[626588,1308557],[664610,1253080],[762126,1442543],[674090,1417845],[733513,1445623],[722608,1436146],[667428,1332661],[746975,1499015],[721695,1413683],[792246,1527574],[623859,1258986],[384803,935217],[811923,1553226],[701850,1379301],[666680,1352345],[717940,1476756],[687368,1364631],[669215,1352524],[587647,1192889],[678283,1448585],[681632,1315705],[642324,1284652],[709682,1399893],[627663,1298243],[673162,1441155],[730030,1426130],[742822,1436006],[603648,1247719],[635444,1307438],[719991,1436926],[671044,1290119],[727846,1487559],[736471,1353590]],"wide":[[],[1443175,2832561],[1291714,2768404],[1214459,2385301],[1174076,2783525],[1501540,2647103],[1254392,2429878],[1264865,2624131],[1562034,2787830],[1250004,2353279],[1372120,2722299],[1342295,2671130],[1324846,2621607],[1250008,2489010],[1156833,2422778],[1217309,2328312],[1430021,2738130],[1261359,2688541],[1395137,2746771],[1436724,2814074],[1220311,2436312],[1392797,2844455],[1427254,2834990],[1620022,3044286],[1220677,2430896],[741065,1775369],[1524222,2976596],[1389892,2778120],[1257053,2536068],[1361332,2735785],[1267241,2567421],[1308167,2696904],[1126585,2275139],[1339796,2822691],[1310717,2536553],[1236006,2486154],[1317976,2618172],[1225182,2503318],[1247476,2686693],[1470100,2827548],[1392829,2772935],[1173525,2375317],[1217560,2502034],[1324582,2646111],[1284174,2469177],[1336723,2806947],[1503067,2732950]]};
+    const headers = {"small":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzptb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACPXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAaltZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFUbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABFHN0YmwAAADIc3RzZAAAAAAAAAABAAAAuGF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAHgAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA+YXZjQwFkACj/4QAiZ2QAKKzZQHgCJ+X/wB5AFBqBAQCgAAADACAAAAeB4wYywAEABWjr7LIs/fj4AAAAABBwYXNwAAAAeQAAAFAAAAAUYnRydAAH0fQAMNQAACky4AAAABBzdHRzAAAAAAAAAAAAAAAQc3RzYwAAAAAAAAAAAAAAFHN0c3oAAAAAAAAAAAAAAAAAAAAQc3RjbwAAAAAAAAAAAAAAKG12ZXgAAAAgdHJleAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAAAAAGF1ZHRhAAAAWW1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAAAQAAAABMYXZmNjEuNy4xMDM=","wide":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzZtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACOXRyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAaVtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFQbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEHN0YmwAAADEc3RzZAAAAAAAAAABAAAAtGF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAALWAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA6YXZjQwFkADL/4QAeZ2QAMqzZQC2AieWXAWoEBAKAAAADAIAAAB4HjBjLAQAFaOvssiz9+PgAAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0ABDI4ABktUAAT1iAAAAAEHN0dHMAAAAAAAAAAAAAABBzdHNjAAAAAAAAAAAAAAAUc3RzegAAAAAAAAAAAAAAAAAAABBzdGNvAAAAAAAAAAAAAAAobXZleAAAACB0cmV4AAAAAAAAAAEAAAABAAAAAAAAAAAAAAAAAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2MS43LjEwMw==","flow":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzhtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACO3RyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAadtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFSbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEnN0YmwAAADGc3RzZAAAAAAAAAABAAAAtmF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAHgAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA8YXZjQwFkACj/4QAhZ2QAKKzTAeAIn5f/AHkAUGoEBAKAAAADAIAAAA8HjBicAQAEaOrvLP34+AAAAAAQcGFzcAAAAHkAAABQAAAAFGJ0cnQAAmJaAA9CQAANu6AAAAAQc3R0cwAAAAAAAAAAAAAAEHN0c2MAAAAAAAAAAAAAABRzdHN6AAAAAAAAAAAAAAAAAAAAEHN0Y28AAAAAAAAAAAAAAChtdmV4AAAAIHRyZXgAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAAABhdWR0YQAAAFltZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAACxpbHN0AAAAJKl0b28AAAAcZGF0YQAAAAEAAAAATGF2ZjYxLjcuMTAz","lean":"AAAAHGZ0eXBpc281AAACAGlzbzVpc282bXA0MQAAAzhtb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAAAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACO3RyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAALWAAABDgAAAAAADBlZHRzAAAAKGVsc3QAAAAAAAAAAgAAAAD/////AAEAAAAAAAAAAAQAAAEAAAAAAadtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAADwAAAAAAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAFSbWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABEnN0YmwAAADGc3RzZAAAAAAAAAABAAAAtmF2YzEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAHgAQ4AEgAAABIAAAAAAAAAAEVTGF2YzYxLjE5LjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAY//8AAAA8YXZjQwFkACj/4QAhZ2QAKKzTAeAIn5f/AHkAUGoEBAKAAAADAIAAAA8HjBicAQAEaOrvLP34+AAAAAAQcGFzcAAAAHkAAABQAAAAFGJ0cnQAAMqjAATWSAAEk+AAAAAQc3R0cwAAAAAAAAAAAAAAEHN0c2MAAAAAAAAAAAAAABRzdHN6AAAAAAAAAAAAAAAAAAAAEHN0Y28AAAAAAAAAAAAAAChtdmV4AAAAIHRyZXgAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAAABhdWR0YQAAAFltZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAACxpbHN0AAAAJKl0b28AAAAcZGF0YQAAAAEAAAAATGF2ZjYxLjcuMTAz"};
+    const seekOffsets = {"lean":[[],[70883,163188],[87115,176977],[77931,149659],[74334,145554],[78523,161705],[84478,163202],[78048,149671],[83972,162233],[77538,144390],[81443,162296],[75405,150533],[79269,158039],[78029,156308],[75383,159169],[77368,153274],[84658,160080],[80246,165535],[77504,153764],[80545,165029],[76273,157421],[78559,156942],[83614,163718],[73002,145657],[77891,156923],[38024,95765],[84847,156825],[81614,162959],[81188,160025],[76669,159885],[73288,151330],[80546,163426],[76064,143451],[63113,129331],[80538,162386],[78130,151266],[84190,167803],[73357,152368],[78952,164010],[76698,156233],[78967,158769],[70890,148026],[74181,150078],[83435,162469],[77573,152699],[83912,158842],[78361,153282]],"flow":[[],[229324,498175],[249483,511124],[221906,442598],[221630,467247],[227723,443873],[227552,445121],[245466,497995],[248212,458112],[210956,396334],[238283,494229],[234125,457023],[232622,459748],[222366,447545],[216949,464746],[224516,446460],[253752,488180],[235189,490940],[247897,490951],[251407,499900],[221547,457992],[241586,484211],[249399,496432],[242663,466605],[219225,448340],[103314,266054],[285056,518248],[241476,482369],[246361,489241],[235793,489451],[227418,463584],[230055,457324],[210171,401289],[209634,455088],[227236,448430],[225066,435744],[236797,471502],[218791,445904],[236359,496053],[228755,462970],[246563,479968],[202425,424141],[215276,436471],[255470,493094],[221966,447473],[249121,491300],[240891,462780]],"small":[[],[786879,1571261],[710943,1435400],[616782,1189688],[633457,1470558],[760602,1331848],[632564,1227814],[671474,1404024],[800951,1412172],[624705,1194207],[700260,1417841],[699928,1370510],[690363,1345532],[648391,1319319],[600555,1285025],[630291,1225494],[760239,1437560],[696567,1437763],[805183,1539383],[739892,1452354],[613570,1265816],[719746,1416207],[709699,1427438],[848330,1598845],[625056,1317355],[354704,907165],[830458,1574027],[678380,1334790],[671874,1368109],[727907,1501976],[673518,1362789],[673370,1344852],[602536,1184670],[738454,1568614],[612239,1222038],[649600,1273093],[742111,1409873],[597952,1237421],[681230,1439194],[676284,1357625],[754289,1453456],[607850,1280905],[613743,1266416],[745431,1454104],[660494,1308146],[704883,1473400],[732879,1343344]],"wide":[[],[1539710,3085340],[1319322,2649882],[1182274,2258698],[1190430,2806515],[1559927,2658543],[1224796,2379300],[1257096,2620912],[1619680,2799509],[1199290,2286929],[1338654,2716986],[1370255,2676083],[1348953,2626313],[1249224,2492605],[1131198,2380436],[1201300,2288072],[1455197,2739768],[1331191,2736862],[1581753,2983146],[1482532,2905981],[1107945,2291204],[1367061,2669666],[1417853,2807047],[1699358,3211681],[1189408,2449674],[698954,1762141],[1625201,3068275],[1324817,2605936],[1291665,2606923],[1341480,2803006],[1312630,2636070],[1346394,2694630],[1154690,2262213],[1451079,3055800],[1211627,2386401],[1261420,2519071],[1444358,2748334],[1124330,2326548],[1265371,2679767],[1327963,2605374],[1437228,2819752],[1193516,2474692],[1159077,2384658],[1420864,2794749],[1240634,2455523],[1363609,2868519],[1474857,2644545]]};
     const initBytes = size => Uint8Array.from(atob(headers[size]), ch=>ch.charCodeAt(0));
     let align=true, lastJump=-Infinity, lastTrim=0, running=null, stopped=false;
     let reconnectAt=0, restarts=0, offline=false;
     // Same timestamps, native H.264 decoding. This path needs neither HLS
     // support nor access to fragment URLs or MediaSource blob URLs.
-    const directURL='music-video/stream/true-nature-c5edf6a42778.mp4';
+    const directURL='music-video/stream/true-nature-7986d01885e0.mp4';
     let directRetry=0, retryMotionAt=0;
     const canDirect=()=>film?.canPlayType?.('video/mp4; codecs="avc1.640028"') ||
       film?.canPlayType?.('video/mp4');
@@ -1317,7 +1344,12 @@ html.nature-open {overflow:hidden}
       const job=sample;
       sample=null;
       if(!job || track!==job.track || !animate() || !show() || film.seeking ||
-          Math.abs(film.currentTime-job.target)>.05 || track.size!==job.size) return;
+          track.size!==job.size) return;
+      // A decoder can report a later group as seeked. Wait for the song
+      // clock to confirm that offset before changing the decoder again.
+      const error=film.currentTime-job.target;
+      track.wrongKey=error>.4;
+      if (Math.abs(error)>.05) return;
       const spent=position()-job.start;
       if(spent<0 || spent>.55 || job.distance<.18) return;
       const cost=Math.min(.20,spent/(job.distance+.25));
@@ -1347,12 +1379,14 @@ html.nature-open {overflow:hidden}
       return false;
     }
     function sleep(reset=false) {
+      cancelInspect(track);
       sample=null;
       if (track) {
         track.quality=null;
         track.holdSince=0;
         track.frozenAt=null;
         track.skew=null;
+        track.wrongKey=false;
         track.clean=null;
       }
       if (film && !film.paused) film.pause();
@@ -1360,7 +1394,13 @@ html.nature-open {overflow:hidden}
       else frame.classList.remove('first-swell');
       align=true;
     }
+    function cancelInspect(s) {
+      if (!s?.inspect) return;
+      s.inspect.abort();
+      s.inspect=null;
+    }
     function stopRequests(s) {
+      cancelInspect(s);
       if (frame.dataset) {
         delete frame.dataset.stream;
         delete frame.dataset.buffered;
@@ -1421,7 +1461,7 @@ html.nature-open {overflow:hidden}
       return true;
     }
     // Each part starts on a keyframe with its original presentation time.
-    async function readPart(s, file, controller, offset=0) {
+    async function readPart(s, file, controller, offset=0, last=null) {
       if (!['lean','flow','small','wide'].includes(s.size) || !/^\d{2}\.m4s$/.test(file)) throw Error('Invalid film asset');
       const urgent=engaged && (light(s.size) || (animate() && !limited)) &&
         start(parseInt(file,10))<=position()+2;
@@ -1430,16 +1470,17 @@ html.nature-open {overflow:hidden}
       const revision=s.size==='lean' && file<='02.m4s' ? '?v=3' : '';
       const response = await fetch(filmRoot + s.size + '/' + file + revision, {
         signal:controller.signal, credentials:'same-origin', mode:'same-origin',
-        headers:offset?{Range:'bytes='+offset+'-'}:undefined,
+        headers:offset || last!=null ? {Range:'bytes='+offset+'-'+(last??'')} : undefined,
         cache:s.errors?'reload':'force-cache', priority:urgent?'auto':'low', redirect:'error'
       });
       // Some CDNs ignore Range and return the complete group. It is also
       // decodable. Reject a mismatched or truncated partial response.
       if (response.status===206) {
         const range=response.headers?.get('Content-Range')?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
-        if (!offset || !range || +range[1]!==offset || +range[2]+1!==+range[3] ||
-            Number(response.headers.get('Content-Length')||(+range[3]-offset))!==+range[3]-offset) {
-          s.noRange=true;
+        if ((!offset && last==null) || !range || +range[1]!==offset ||
+            +range[2]!== (last??(+range[3]-1)) || +range[2]>=+range[3] ||
+            Number(response.headers.get('Content-Length')||(+range[2]+1-offset))!==+range[2]+1-offset) {
+          if (!s.inspect) s.noRange=true;
           throw Error('Incomplete film range');
         }
       } else if (!response.ok) {
@@ -1459,34 +1500,35 @@ html.nature-open {overflow:hidden}
         s.initialised=false;
       }
     }
-    // navigator.connection can describe yesterday's mobile link. Measure
-    // the first completed groups, including pre-roll before the user taps.
-    // Never restart the visible shot or promote on an HTTP cache hit.
-    function openingUpgrade(s,i,began,now,total) {
-      if (s.switched || s.size==='wide' || s.next || limited || s.lowMemory ||
-          i>2 || position()>=8 || s.retarget || total<40000 || restarts ||
-          !contains(s.buffer.buffered,position()+1)) return false;
+    // Use the wire interval, not decoder time or a stale network hint.
+    // An HTTP cache hit/revalidation has no evidence about the current link.
+    function transferRate(s,i,began,now,total) {
       const suffix='/'+filmRoot+s.size+'/'+filename(i);
       const rows=performance.getEntriesByType?.('resource') || [];
-      let rate=0;
       for (let k=rows.length-1;k>=0;k--) {
         const row=rows[k];
         if (!row.name.split('?')[0].endsWith(suffix) || row.responseEnd<began) continue;
-        // A local revalidation may report just the response headers.
-        if (!(row.transferSize>300) || row.encodedBodySize!==total) return false;
+        if (!(row.transferSize>300) || row.encodedBodySize!==total) return 0;
         const elapsed=row.responseEnd-row.responseStart;
-        if (elapsed>0) rate=total/Math.max(elapsed, (now-began)*.40, 12);
+        if (elapsed>0) return total/Math.max(elapsed,(row.responseEnd-began)*.40,12);
         break;
       }
-      // Browsers without a resource entry need a meaningful wire interval.
-      if (!rate && now-began>=30) rate=total/(now-began);
-      // With a complete six-second segment in hand, the next key has
-      // room to arrive on a moderate connection. On a short opener,
-      // require more margin for audio, latency and variable frame sizes.
+      return now-began>=30 ? total/(now-began) : 0;
+    }
+    // A weak opener, a queue already in flight or an earlier downgrade can
+    // outlive a Wi-Fi handover. Recheck every completed network group, even
+    // after scrubbing. A real capacity increase may skip intermediate tiers.
+    function upgrade(s,i,now,total,rate) {
+      if (!rate || s.size==='wide' || s.next || limited || s.lowMemory ||
+          s.retarget || total<40000 || restarts || s.errors || !contains(s.buffer.buffered,position()+1))
+        return false;
+      const opening=!s.switched && i<=2 && position()<8;
       const buffered=i>0 && contains(s.buffer.buffered,position()+4);
-      const size=rate>=(buffered?920:1080) && !halfRate && preferWide() ? 'wide' :
-        rate>=(buffered?435:500) && !halfRate && light(s.size) ? 'small' :
-        rate>=(buffered?157:182) && s.size==='lean' ? 'flow' : null;
+      if (!opening && (!buffered || !animate() || total<85000 ||
+          (s.switched && now-s.changedAt<6000))) return false;
+      const size=rate>=(buffered?885:1080) && !halfRate && preferWide() ? 'wide' :
+        rate>=(buffered?423:500) && !halfRate && light(s.size) ? 'small' :
+        rate>=(buffered?153:182) && s.size==='lean' ? 'flow' : null;
       return size && selectSize(s,size);
     }
     // Overlap at most one request on high-latency links. Two sequential
@@ -1612,7 +1654,7 @@ html.nature-open {overflow:hidden}
             if (s.size!=='lean' && !nearEnd && !b.updating &&
                 elapsed>(initial?290:770) && (initial || late) &&
                 (replaceAhead || expired || !contains(b.buffered,s.loadingFrom+.1))) {
-              const openingBytes=311903;
+              const openingBytes=329565;
               const low=bytesPerMs<160, medium=bytesPerMs<345;
               const target=low?'lean':medium?'flow':'small';
               // Count the cost to finish the opener already in flight.
@@ -1668,6 +1710,7 @@ html.nature-open {overflow:hidden}
         if (!total || (expected>0 && total!==expected && !response.headers?.get('Content-Encoding')))
           throw Error('Incomplete film segment');
         s.partial.delete(i);
+        (s.presented??=[])[i]=s.size;
         s.pending=null;
         s.errors=0;
         // The network hint can be stale or absent. If the lean transfer
@@ -1690,15 +1733,15 @@ html.nature-open {overflow:hidden}
           try { s.source.endOfStream(); } catch {}
         }
         const now=performance.now();
-        if (openingUpgrade(s,i,began,now,total)) return;
+        const rate=s.size==='wide'?0:transferRate(s,i,began,now,total);
+        if (upgrade(s,i,now,total,rate)) return;
         // After startup, require sustained throughput and a healthy buffer.
         if (s.size==='wide' && i===0 && now-began>1600 && !s.next && animate() &&
             !contains(b.buffered,position()+.1) && selectSize(s,'small')) return;
         if (light(s.size) && !s.next && animate() && i>0) {
           // Promote only with measured headroom. A fast cache read
           // must not persuade a weak link to download the entire wide cut.
-          const took=now-began, rate=took>20?total/took:0;
-          const floor=s.size==='lean'?185:480;
+          const floor=s.size==='lean'?149:410;
           s.fast=rate>floor ? s.fast+1 : 0;
           const promote=s.fast>=3 && !limited && now-s.changedAt>6500 && contains(b.buffered,position()+9);
           // A burst of CPU pressure must not lock a capable phone at
@@ -1719,7 +1762,7 @@ html.nature-open {overflow:hidden}
           if (s.size==='flow' && rate && rate<128 && !contains(b.buffered,position()+5) &&
               selectSize(s,'lean')) return;
         } else if (s.size==='small' && preferWide() && !s.next && animate()) {
-          s.fast=now-began>20 && total>985*(now-began) ? s.fast+1 : 0;
+          s.fast=rate>846 ? s.fast+1 : 0;
           if (s.fast>=3 && now-s.changedAt>10000 && contains(b.buffered,position()+12) &&
               selectSize(s,'wide')) return;
         } else if (s.size==='wide' && !s.next && animate() && i>0) {
@@ -1759,7 +1802,7 @@ html.nature-open {overflow:hidden}
       // An updateend from the abandoned group can race the new audio
       // range. Let seeked choose its target before issuing any requests.
       if (audio.seeking && s.retarget) return;
-      if (s !== track || !s.buffer || s.buffer.updating || s.pending || s.timer || offline || denied || !show()) return;
+      if (s !== track || !s.buffer || s.buffer.updating || s.pending || s.inspect || s.changePending || s.timer || offline || denied || !show()) return;
       const t=position(), b=s.buffer, current=part(t);
       if (current>=s.joinAt || !animate()) s.joinAt=0;
       if (audio.paused || t>=s.joinTime) s.joinTime=0;
@@ -1795,6 +1838,7 @@ html.nature-open {overflow:hidden}
     // A recent same-origin transfer is more useful than an old cellular
     // estimate. Short cache hits and time to first byte are not throughput.
     function firstSize() {
+      if (detail) return halfRate ? 'flow' : preferWide() ? 'wide' : 'small';
       const now=performance.now();
       let sample;
       for (const row of performance.getEntriesByType?.('resource') || []) {
@@ -1807,9 +1851,9 @@ html.nature-open {overflow:hidden}
         net?.downlink>0 ? net.downlink*125 : /(?:3g|2g)$/.test(net?.effectiveType) ? 110 : Infinity;
       // A saved mobile estimate can outlive the connection it describes.
       // Measure a real 44 KB HD opener before deciding motion is unavailable.
-      if (limited || rate<196) return 'lean';
+      if (limited || rate<(sample?172:196)) return 'lean';
       if (halfRate || rate<431) return 'flow';
-      return rate<1100 || !preferWide() ? 'small' : 'wide';
+      return rate<(sample?965:1100) || !preferWide() ? 'small' : 'wide';
     }
     function usePrints() {
       dispose();
@@ -1880,7 +1924,9 @@ html.nature-open {overflow:hidden}
       source.addEventListener('sourceopen',()=>{
         if (s!==track) return;
         try {
-          s.buffer=source.addSourceBuffer(mime);
+          // The viewer may have selected HD while MediaSource was opening.
+          s.size=firstSize();small=s.size!=='wide';
+          s.buffer=source.addSourceBuffer(s.size==='wide'?codec.wide:codec.small);
           source.duration=duration;
           s.buffer.addEventListener('updateend',()=>{
             if (s!==track) return;
@@ -2084,7 +2130,7 @@ html.nature-open {overflow:hidden}
     function beat() {
       update();
       if (!engaged || !track || !show() || !animate() || denied) return;
-      const now=performance.now(), drift=position()-film.currentTime;
+      const now=performance.now(), t=position(), drift=t-film.currentTime;
       const s=track;
       // Keep the last good picture through short network hiccups. If the
       // current lyric is still unavailable after three seconds, release
@@ -2135,10 +2181,20 @@ html.nature-open {overflow:hidden}
           !contains(film.buffered,position()+.32)) s.skew=null;
       else if (!s.skew || gap<s.skew.gap-.045 || Math.sign(drift)!==s.skew.sign)
         s.skew={at:now,gap,sign:Math.sign(drift)};
+      if (now-lastJump>2400 || (gap<.10 && now-lastJump>500)) s.wrongKey=false;
+      // Rejoin near the beginning of an independent two-second group.
+      // Decoding its entire tail can put the picture behind again.
+      const startup=.135;
+      const rejoin=s.wrongKey && s.skew && drift<-.31 && now-lastJump>340 &&
+        (t+startup)%2<.85;
       const stuck=s.skew && now-s.skew.at>1250 && now-lastJump>2400 &&
         now-(s.correctedAt??-Infinity)>3400;
-      if ((stuck && gap<=.55) || (gap>.55 && now-lastJump>2400)) {
-        if (stuck && gap<=.55) {
+      // Changing playbackRate can itself flush a decoder that has
+      // returned the wrong group. Reuse the fixed-speed recovery.
+      const fixed=rejoin || (stuck && gap<=.55);
+      if (fixed || (gap>.55 && now-lastJump>2400)) {
+        s.wrongKey=false;
+        if (fixed) {
           s.fixedSpeed=true;
           s.correctedAt=now;
           film.playbackRate=audio.playbackRate||1;
@@ -2146,21 +2202,120 @@ html.nature-open {overflow:hidden}
         s.skew=null;
         lastJump=now;
         s.quality=null;
-        // Compensate for decoder startup only on a decoder which failed to
-        // adjust its rate. The song and all paused seeks remain exact.
-        const offset=s.fixedSpeed && contains(film.buffered,position()+.32) ? .135 : 0;
-        film.currentTime=Math.min(duration-1/fps,position()+offset);
+        // Compensate for decoder startup only on the fixed-speed recovery
+        // path. The song and all paused seeks remain exact.
+        const offset=s.fixedSpeed && contains(film.buffered,t+.32) ? startup : 0;
+        film.currentTime=Math.min(duration-1/fps,t+offset);
         return;
       }
-      if (film.readyState<3 || now-lastTrim<180) return;
+      if (film.readyState<3 || now-lastTrim<180 || s.wrongKey) return;
       lastTrim=now;
       // Ease small decode delays back to within one film frame, without
       // seeking or varying the pitch or speed of the actual recording.
       trimRate(drift);
     }
+    // Opt in for this viewing only. The player retains the same audio,
+    // visible frame and MediaSource. Never purge the shot under the playhead.
+    function changeDetail(s) {
+      if (!s || s!==track || s.native || !show() || offline || audio.seeking) return;
+      if (!s.buffer) return; // sourceopen applies the preference
+      if (s.buffer.updating) {
+        if (!s.changePending) {
+          s.changePending=true;
+          s.buffer.addEventListener('updateend',()=>{
+            s.changePending=false;
+            changeDetail(s);
+          },{once:true});
+        }
+        return;
+      }
+      const target=firstSize(), t=position();
+      if (s.size===target && !s.inspect && (!detail || !audio.paused || !t ||
+          s.presented?.[part(t)]===target)) return;
+      stopRequests(s);
+      s.joinAt=s.joinTime=s.errors=0;
+      if (s.size!==target) {
+        s.size=target;
+        small=target!=='wide';
+        s.switched=true;
+        s.initialised=false;
+        s.changedAt=performance.now();
+        s.fast=s.slow=s.dropWindows=0;
+        s.quality=s.clean=null;
+      }
+      // Unplayed preload can be replaced before the first gesture.
+      if (!t && audio.paused && s.buffer.buffered.length) {
+        try { s.buffer.remove(0,duration);return; } catch {}
+      }
+      if (detail && audio.paused && t>0 && !audio.seeking && !audio.ended &&
+          !film.seeking && contains(s.buffer.buffered,t)) {
+        inspectFrame(s,t);
+        return;
+      }
+      // Keep at least three seconds of decoded material during a live
+      // switch. The next full group can then arrive without an audio seek.
+      let next=part(t)+1;
+      if (start(next)-t<3) next++;
+      if (next<=end && contains(s.buffer.buffered,start(next)+.05) &&
+          (detail || limited) && !s.lowMemory) {
+        try { s.buffer.remove(start(next),duration);return; } catch {}
+      }
+      fill(s);
+    }
+    // When a viewer explicitly requests HD on a paused scene, replace just
+    // the closed two-second group containing it. Hold the old frame until
+    // the new group is complete. Resume, seek and navigation cancel the read.
+    async function inspectFrame(s,t) {
+      const controller=s.inspect=new AbortController(), b=s.buffer;
+      const i=part(t), key=Math.floor((t-start(i))/2), size=s.size;
+      const offsets=seekOffsets[size][i], offset=offsets[key-1] || 0;
+      const last=offsets[key] ? offsets[key]-1 : null;
+      const still=()=>track===s && s.inspect===controller && show() && audio.paused &&
+        !audio.seeking && position()===t && s.size===size && !offline;
+      const timeout=setTimeout(()=>controller.abort(),18000);
+      try {
+        const response=await readPart(s,filename(i),controller,offset,last);
+        const data=new Uint8Array(await response.arrayBuffer());
+        if (!still() || !data.length || b.updating || controller.signal.aborted) return;
+        const first=response.status===206 ? 0 : offset;
+        const through=last==null ? data.length : first+last-offset+1;
+        if (through>data.length || first>=through) return;
+        const header=initBytes(size);
+        const block=new Uint8Array(header.length+through-first);
+        block.set(header);
+        block.set(data.subarray(first,through),header.length);
+        b.appendBuffer(block);
+        s.initialised=true;
+        await new Promise(resolve=>b.addEventListener('updateend',resolve,{once:true}));
+        if (still()) {
+          align=true;
+          film.currentTime=t;
+        }
+      } catch {
+        // An unavailable HD range never invalidates a playable lower tier.
+      } finally {
+        clearTimeout(timeout);
+        if (s.inspect===controller) {
+          s.inspect=null;
+          if (s===track) fill(s);
+        }
+      }
+    }
     function bind(media) {
       if (!media || media===audio || media.id!=='site-song') return;
       audio=media;
+      const quality=media.parentElement.querySelector('.nature-detail');
+      if (quality && supported(codec.small) && window.CSS?.supports?.('container-type','inline-size')) {
+        quality.hidden=false;
+        quality.addEventListener('click',()=>{
+          detail=!detail;
+          quality.setAttribute('aria-pressed',String(detail));
+          quality.title=detail ? 'Return to automatic quality' : 'Prefer higher picture quality (uses more data)';
+          refreshBudget();
+          if (!track || track.native) return;
+          changeDetail(track);
+        });
+      }
       choice=media.parentElement.querySelector('.nature-motion-choice input');
       choice?.addEventListener('change',update);
       const button=media.parentElement.querySelector('.nature-play');
@@ -2191,6 +2346,7 @@ html.nature-open {overflow:hidden}
       // On a cold page, intent can arrive before the first audio packet.
       audio.addEventListener('loadeddata',()=>{if(interested)hint();});
       function begin(){
+        cancelInspect(track);
         engaged=true;
         if (show() && !frame.classList.contains('filming')) frame.classList.add('first-swell');
         update();
@@ -2218,6 +2374,7 @@ html.nature-open {overflow:hidden}
       audio.addEventListener('playing',()=>{blocked=false;begin();});
       audio.addEventListener('waiting',()=>{blocked=true;sleep();});
       audio.addEventListener('seeking',()=>{
+        cancelInspect(track);
         if (stopped) retryMotionAt=0;
         playingSeek=!audio.paused && !audio.ended;
         engaged=true;
@@ -2235,7 +2392,7 @@ html.nature-open {overflow:hidden}
     }
     motion?.addEventListener?.('change',update);
     function refreshBudget() {
-      limited=Boolean(net?.saveData);
+      limited=Boolean(net?.saveData) && !detail;
       if (!track) small=!preferWide();
       // Existing streams follow the new budget at keyframes. No resize
       // should reset a running decoder or force a competing download.

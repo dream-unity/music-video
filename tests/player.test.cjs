@@ -250,7 +250,7 @@ test('an early play cancels a partial print until pause, end or a buffered film'
 
 const movieCode = mount('Film');
 const duration=8300/30;
-const filmPath='assets/film/c5edf6a42778/';
+const filmPath='assets/film/7986d01885e0/';
 const filmRoot='music-video/'+filmPath;
 const leanPlaylist=filmRoot+'lean/index.m3u8?v=2';
 const adaptivePlaylist=filmRoot+'adaptive.m3u8';
@@ -286,8 +286,10 @@ function camera({paused=true,t=0,reduced=false,width=1200,deviceScale=1,saveData
   const classes=new Set(), frame=element({dataset:{},classList:{add:c=>classes.add(c),contains:c=>classes.has(c),
     remove:(...cs)=>cs.forEach(c=>classes.delete(c))}});
   const media=element({matches:reduced}), doc=element(), win=element({matchMedia:()=>media,devicePixelRatio:deviceScale});
+  const quality=element({hidden:true,setAttribute(name,value){this[name]=value}});
+  win.CSS={supports:()=>true};
   const audio=element({id:'site-song',paused,currentTime:t,readyState:ready,playbackRate:1,
-    parentElement:{querySelector:s=>s==='.nature-play'?button:choice}});
+    parentElement:{querySelector:s=>s==='.nature-play'?button:s==='.nature-detail'?quality:choice}});
   const videos=[], requests=[], seeks=[], parts=[], trims=[], headers=[], codecs=[], finishes=[];
   const connection=element({saveData,...network});
   let now=0, visibility, clock=0, v, buffer;
@@ -364,13 +366,16 @@ function camera({paused=true,t=0,reduced=false,width=1200,deviceScale=1,saveData
     if (fail?.(url,options)) return {ok:false,status:503};
     const data=fs.readFileSync(path.join(root,url.slice('music-video/'.length).split('?')[0]));
     if (options.headers?.Range) {
-      const off=Number(options.headers.Range.match(/^bytes=(\d+)-$/)[1]);
+      const [,start,through]=options.headers.Range.match(/^bytes=(\d+)-(\d*)$/);
+      const off=Number(start);
+      const end=through ? Number(through)+1 : data.length;
       requestedRanges.push([url,off]);
       if (serveRanges) {
-        assert.equal(data.toString('ascii',off+4,off+8),'sidx');
-        const range='bytes '+(serveRanges==='invalid'?off+1:off)+'-'+(data.length-1)+'/'+data.length;
-        const headers={get:k=>({'Content-Range':range,'Content-Length':String(data.length-off)})[k]};
-        return {ok:true,status:206,headers,arrayBuffer:async()=>data.subarray(off)};
+        assert.equal(data.toString('ascii',off+4,off+8),off?'sidx':'styp');
+        if (end<data.length) assert.equal(data.toString('ascii',end+4,end+8),'sidx');
+        const range='bytes '+(serveRanges==='invalid'?off+1:off)+'-'+(end-1)+'/'+data.length;
+        const headers={get:k=>({'Content-Range':range,'Content-Length':String(end-off)})[k]};
+        return {ok:true,status:206,headers,arrayBuffer:async()=>data.subarray(off,end)};
       }
     }
     return {ok:true,body:stream?.(url,data,options.signal),arrayBuffer:async()=>data};
@@ -397,7 +402,7 @@ function camera({paused=true,t=0,reduced=false,width=1200,deviceScale=1,saveData
     }
     event(audio,'timeupdate');
   }
-  return {videos,requests,requestedRanges,classes,frame,choice,button,doc,win,audio,event,loaded,decoded,skip,play,seeks,advance,parts,trims,headers,codecs,connection,finishes,
+  return {videos,requests,requestedRanges,classes,frame,choice,button,quality,doc,win,audio,event,loaded,decoded,skip,play,seeks,advance,parts,trims,headers,codecs,connection,finishes,
     view:value=>visibility([{isIntersecting:value}])};
 }
 
@@ -1578,7 +1583,7 @@ test('a stale slow-network hint still starts the light HD film without a connect
   assert.equal(c.videos[0].currentTime,26.05);
 });
 
-const directMovie='music-video/stream/true-nature-c5edf6a42778.mp4';
+const directMovie='music-video/stream/true-nature-7986d01885e0.mp4';
 test('a native MP4 decoder alone can play and seek on the current lyric',async()=>{
   const c=camera({paused:false,t:30,hls:false,mp4:true});
   assert.deepEqual(c.requests,[directMovie]);
@@ -1725,6 +1730,79 @@ test('a cold 30 fps seek uses the exact key and keeps one decoder when ranges ar
   }
 });
 
+test('a scrub landing on a later group rejoins once on the song clock',async()=>{
+  const c=camera({paused:false,mse:true});
+  await new Promise(setImmediate);
+  const v=c.videos[0];
+  v.videoWidth=2904;
+  c.skip(38.05);
+  await new Promise(setImmediate);
+  assert.equal(c.seeks.at(-1),38.05);
+  v.currentTime=41.05; // Decoder reports a picture three seconds too far ahead.
+  const calls=c.seeks.length;
+  c.decoded();
+  await new Promise(setImmediate);
+  assert.equal(c.seeks.length,calls);
+  c.advance(.25);
+  assert.equal(v.playbackRate,1);
+  assert.equal(c.seeks.length,calls);
+  c.advance(.25);
+  assert.equal(c.seeks.length,calls+1);
+  assert.ok(c.seeks.at(-1)>=38.55 && c.seeks.at(-1)<=38.8);
+  c.advance(.135);
+  c.decoded();
+  for(let j=0;j<15;j++)c.advance(.25);
+  assert.equal(c.seeks.length,calls+1);
+  assert.ok(Math.abs(v.currentTime-c.audio.currentTime)<1/30);
+  assert.equal(c.audio.playbackRate,1);
+  assert.equal(c.videos.length,1);
+});
+
+test('a transient post-scrub timestamp cannot force a second seek',async()=>{
+  const c=camera({paused:false,mse:true});
+  await new Promise(setImmediate);
+  const v=c.videos[0];
+  v.videoWidth=2904;
+  c.skip(38.5);
+  await new Promise(setImmediate);
+  v.currentTime=41.5;
+  c.decoded();
+  v.currentTime=38.5; // The first displayed frame corrects the provisional clock.
+  c.decoded();
+  await new Promise(setImmediate);
+  const calls=c.seeks.length;
+  for(let j=0;j<12;j++)c.advance(.25);
+  assert.equal(c.seeks.length,calls);
+  assert.equal(v.playbackRate,1);
+  c.audio.paused=true;
+  c.event(c.audio,'pause');
+  c.skip(27.06);
+  await new Promise(setImmediate);
+  assert.equal(c.seeks.at(-1),27.06);
+});
+
+test('wrong-group recovery can use a nearby buffered independent frame',async()=>{
+  const c=camera({paused:false,mse:true});
+  await new Promise(setImmediate);
+  const v=c.videos[0];
+  v.videoWidth=2904;
+  c.skip(181);
+  await new Promise(setImmediate);
+  v.currentTime=183;
+  const calls=c.seeks.length;
+  c.decoded();
+  await new Promise(setImmediate);
+  c.advance(.5);
+  assert.equal(c.seeks.length,calls);
+  c.advance(.4);
+  assert.ok(c.seeks.at(-1)>=182 && c.seeks.at(-1)<182.1);
+  c.advance(.135);
+  c.decoded();
+  c.advance(.25);
+  assert.equal(c.seeks.length,calls+1);
+  assert.equal(v.currentTime,c.audio.currentTime);
+});
+
 test('persistent mobile drift is corrected once when the decoder ignores rate changes',async()=>{
   const c=camera({paused:false,t:4});
   c.loaded();c.decoded();
@@ -1781,4 +1859,86 @@ test('a mobile decoder returning a timestamp past the film recovers on the same 
   c.loaded();c.decoded();
   assert.equal(v.currentTime,270.25);
   assert.ok(c.classes.has('filming') && !c.audio.paused && !v.paused);
+});
+
+test('HD is opt-in for this viewing and never starts the song or fetches a video on its own',async()=>{
+  for(const hd of [false,true]){
+    const c=camera({width:840,deviceScale:2,mse:true,hd,saveData:true});
+    assert.equal(c.quality.hidden,false);
+    c.event(c.quality,'click');
+    assert.equal(c.quality['aria-pressed'],'true');
+    assert.equal(c.audio.paused,true);
+    assert.equal(c.requests.length,0);
+    c.play();
+    await new Promise(setImmediate);
+    assert.equal(c.requests[1],filmRoot+(hd?'wide':'small')+'/00.m4s');
+    assert.equal(c.videos.length,1);
+    c.event(c.quality,'click');
+    assert.equal(c.quality['aria-pressed'],'false');
+    c.skip(183.1);
+    await new Promise(setImmediate);
+    assert.ok(c.requests.at(-1).includes('/lean/'));
+  }
+  assert.equal(camera({mse:false,hls:true}).quality.hidden,true);
+});
+test('HD replaces exactly the paused key group, even when a CDN ignores Range',async()=>{
+  for(const [t,key] of [[12.8,12],[117.8,116],[118.4,118],[121.1,120]]){
+    for (const serveRanges of [true,false]){
+      const c=camera({mse:true,paused:true,t,saveData:true,serveRanges});
+      await new Promise(setImmediate);
+      c.decoded();
+      const count=c.requests.length;
+      c.event(c.quality,'click');
+      await new Promise(setImmediate);
+      assert.equal(c.videos.length,1);
+      assert.equal(c.audio.currentTime,t);
+      assert.equal(c.audio.paused,true);
+      assert.equal(c.videos[0].currentTime,t);
+      assert.equal(c.requests.length,count+1);
+      assert.match(c.requests.at(-1),/\/wide\//);
+      assert.deepEqual(c.parts.at(-1),[key,key+2]);
+      assert.ok(c.headers.at(-1).equals(headerFor('wide')));
+      assert.ok(c.classes.has('filming'));
+    }
+  }
+});
+test('resuming, hiding and seeking cancel a delayed detail request without a stale jump',async()=>{
+  for (const action of ['play','hide','seek']){
+    let resolve,request;
+    const c=camera({mse:true,paused:true,t:117.8,saveData:true,serveRanges:true,
+      hold:(path,signal)=>{
+        if(!path.includes('/wide/') || request) return;
+        request=signal;
+        return new Promise(r=>{resolve=r});
+      }});
+    await new Promise(setImmediate);c.decoded();
+    c.event(c.quality,'click');
+    await new Promise(setImmediate);
+    assert.ok(request && !request.aborted);
+    if(action==='play')c.play();
+    if(action==='hide')c.view(false);
+    if(action==='seek')c.skip(22.2);
+    assert.equal(request.aborted,true);
+    resolve();await new Promise(setImmediate);
+    assert.equal(c.audio.currentTime,action==='seek'?22.2:117.8);
+    assert.ok(!c.parts.some(([a,b])=>a===116 && b===118));
+  }
+});
+test('a fast connection discovered after the intro can skip both compressed tiers',async()=>{
+  const resources=[];
+  const c=camera({mse:true,t:116,paused:false,width:1536,network:{downlink:.5},resources,
+    hold:async url=>{
+      const bytes=fs.statSync(path.join(root,url.slice('music-video/'.length))).size;
+      const startTime=(c.audio.currentTime-116)*1000;
+      await Promise.resolve();
+      const delay=55+bytes/3000;
+      c.advance(delay/1000);
+      resources.push({name:'https://example.org/'+url,encodedBodySize:bytes,
+        transferSize:bytes+300,startTime,responseStart:startTime+55,responseEnd:startTime+delay});
+    }});
+  await new Promise(setImmediate);
+  assert.ok(c.requests[1].includes('/lean/'));
+  assert.ok(c.requests.some(r=>r.includes('/wide/')),'late active Wi-Fi stays sharp');
+  assert.equal(c.videos.length,1);
+  assert.equal(c.audio.paused,false);
 });

@@ -48,7 +48,7 @@ class Variant(NamedTuple):
 # All four renditions display the same 121:45 canvas.
 # The three 1920-wide encodes use non-square samples to fit AVC Level 4.0.
 VARIANTS = {
-    'lean': Variant(1920, 1080, '121/80', '4.0', 15, 295, 308, 390, 2, 205, 0.78),
+    'lean': Variant(1920, 1080, '121/80', '4.0', 15, 300, 317, 415, 2, 205, 0.78),
     'flow': Variant(1920, 1080, '121/80', '4.0', 15, 900, 1000, 1250, 2, 610, 0.78),
     'small': Variant(1920, 1080, '121/80', '4.0', 30, 2700, 3200, 4100, 3, 1510, 0.62),
     'wide': Variant(2904, 1080, '1/1', '5.0', 30, 5200, 6600, 8800, 5, 3900, 0.49),
@@ -138,6 +138,48 @@ def package_fragments(raw, out):
     (out / 'index.m3u8').write_text(''.join(lines))
 
 
+def detail_map(name):
+    """Allocate bits by subject at shot boundaries without touching the pixels.
+
+    All coordinates refer to the 1920 x 1080 coded frame. Each branch is a
+    reference to the same picture with its own x264 ROI metadata. Keeping all
+    branches on one frame clock avoids duplicate pictures at scene changes.
+    """
+    # The order within each region list matters: the most specific wins.
+    ring = (752, 96, 416, 592, 3.5)
+    falls = (300, 332, 200, 336, 6 if name == 'cascade' else 3)
+    shore = (32, 530, 392, 330, 2.4)
+    water = (545, 555, 1344, 275, 3 if name == 'cascade' else 1.8)
+    sky = (1160, 38, 608, 320, 2.5)
+    island = (1200, 386, 710, 380, 3.5)
+    fields = {
+        'shore': [falls, ring, sky, shore, water],
+        'rain': [ring, (16, 474, 662, 380, 3), falls, sky, water],
+        'sea': [ring, (1160, 150, 746, 584, 3.4), falls, shore],
+        'herd': [(1330, 546, 555, 218, 6.6), (1240, 300, 656, 384, 4.8),
+                 (1090, 0, 492, 235, 3.5), ring, falls, shore],
+        'forest': [ring, island, shore, falls, sky],
+        'ice': [(1160, 412, 744, 376, 5), ring, falls, shore, water],
+        'village': [ring, (1200, 425, 712, 292, 3.4), shore, sky, falls],
+        'hands': [(742, 238, 445, 304, 6.3), ring, sky, falls, water]
+    }
+    changes = [(0, 'shore'), (18, 'rain'), (58, 'sea'), (78, 'forest'),
+               (108, 'herd'), (144, 'forest'), (164, 'ice'),
+               (208, 'village'), (246, 'hands')]
+    scale = {'lean': 1, 'flow': .74, 'small': .46, 'direct': 1, 'cascade': 1}[name]
+    commands = ';'.join(f'{at} streamselect@focus map {list(fields).index(label)}'
+                        for at, label in changes)
+    sources = ''.join(f'[i{i}]' for i in range(len(fields)))
+    outputs = ''.join(f'[o{i}]' for i in range(len(fields)))
+    branches = []
+    for i, regions in enumerate(fields.values()):
+        filters = ','.join(f'addroi={x}:{y}:{w}:{h}:-{strength*scale/51:.5f}'
+                           for x,y,w,h,strength in regions)
+        branches.append(f'[i{i}]{filters}[o{i}]')
+    return ';'.join([f"sendcmd=c='{commands}',split={len(fields)}{sources}", *branches,
+                     f'{outputs}streamselect@focus=inputs={len(fields)}:map=0'])
+
+
 def encode(master, root, name):
     variant = VARIANTS[name]
     width, height, sar, level, fps = variant[:5]
@@ -152,21 +194,23 @@ def encode(master, root, name):
     out.mkdir()
     raw = out / 'parts'
     raw.mkdir()
-    # The song's initial transfer shares the tablet's downlink. Budget
-    # fewer bits for the soft opening dissolve and ramp up across the
-    # first four requests, maintaining the 1080 lines and every frame.
-    # After the opener the panoramic track always uses full-rate settings.
-    startup = 'zones=0,59,b=0.34/60,239,b=0.37/240,419,b=0.47/420,599,b=0.77' if name == 'small' else ''
+    # Only the two-second opening shares a special first-paint budget.
+    # The following shot receives the normal rate, including on phones.
     # The default setsar denominator limit rounds 121:80, skewing the
     # circles during quality changes. Keep the exact display geometry.
     filters = [f'scale={width}:{height}:flags=lanczos', f'setsar={sar}:max=200']
-    tuning = ''
+    # Preserve AVC headers across releases, including the chroma QP offset.
+    tuning = 'aq-mode=3:aq-strength=0.82:deblock=-1,-1:subme=8:trellis=2'
     if fps == 15:
         # Keep frames 0, 2, 4, ... of each closed GOP. One B-frame delay
         # at 15 fps matches the 30 fps decoder delay of two samples. This
         # keeps DTS continuous even across a switch between frame rates.
         filters.insert(0, 'fps=15:round=up')
-        tuning = 'b-pyramid=none:deblock=2,2:aq-mode=2:aq-strength=0.75:psy=0'
+        tuning = ('b-pyramid=none:deblock=1,1:aq-mode=2:aq-strength=0.82:'
+                  'chroma-qp-offset=2:psy-rd=0.46,0:me=umh:subme=9:trellis=2:partitions=all:'
+                  'ipratio=1.65:rc-lookahead=42')
+    if name != 'wide':
+        filters.append(detail_map(name))
     encoder = [
         'ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-threads', '1',
         '-i', str(Path(master).resolve()), '-map', '0:v:0', '-map_metadata', '-1', '-map_chapters', '-1',
@@ -193,7 +237,7 @@ def encode(master, root, name):
             options += ['-frames:v', str(gop)]
         subprocess.run(encoder + options + output, cwd=target, check=True)
 
-    write(raw, variant.rate, startup)
+    write(raw, variant.rate, '')
     # The opening dissolve sits over an already decoded print. Budget the
     # first keyframe separately, preserving movement in the first 400 ms.
     # Require an identical decoder configuration and identical sample clock.
@@ -342,14 +386,16 @@ def sequence(master, film, player):
     print(f'Prepared {len(onsets)} alternate cue prints in WebP and AVIF', flush=True)
 
 
-def detail_opening(film, variants):
+def detail_opening(film, variants, master):
     """Protect moving detail in the lean stream without a larger first key."""
     with tempfile.TemporaryDirectory() as work:
-        for script in ('opening.sh', 'shore-detail.sh'):
-            subprocess.run(['bash', str(ROOT / 'studio' / script), str(film), work], check=True)
+        subprocess.run(['bash', str(ROOT / 'studio/opening.sh'), str(film), work], check=True)
         lean = film / 'lean'
-        for name in ('00.m4s', '01.m4s', '02.m4s'):
-            shutil.copyfile(Path(work) / name, lean / name)
+        subprocess.run(['bash', str(ROOT / 'studio/shore-detail.sh'), str(film), work,
+                        str(master)], check=True)
+        for item in ('00.m4s', '01.m4s', '02.m4s'):
+            shutil.copyfile(Path(work) / item, lean / item)
+    # Retain the URL pattern used by already open players.
     playlist = lean / 'index.m3u8'
     content, count = re.subn(r'^(0[012]\.m4s)$', r'\1?v=3', playlist.read_text(), flags=re.M)
     verify(count == 3, 'Unexpected opening playlist')
@@ -377,7 +423,7 @@ def prepare_film(master, film, jobs=3):
         # the 30 fps Level 4.0 picture before bandwidth is known.
         variants = [tasks[name].result() for name in ('small','wide','flow','lean')]
         backup.result()
-    variants = detail_opening(film, variants)
+    variants = detail_opening(film, variants, master)
     headers = {name: raw for name, raw, _ in variants}
     adaptive = '#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n'
     (film / 'adaptive.m3u8').write_text(adaptive + ''.join(v[2] for v in variants))
@@ -438,8 +484,9 @@ def make_stage(master, destination, jobs=3):
     (module / 'player.js').write_text(updated)
     shutil.copytree(ROOT / 'tests', module / 'tests')
     shutil.copytree(ROOT / 'studio' / 'timings', module / 'studio' / 'timings')
-    test = module / 'tests' / 'player.test.cjs'
-    test.write_text(test.read_text().replace(old, revision))
+    for suite in ('player.test.cjs', 'song-start.test.cjs'):
+        test = module / 'tests' / suite
+        test.write_text(test.read_text().replace(old, revision))
     extended_smoke_check(module)
     # Only the host slots needed by the actual player. No main-site files.
     (destination / 'index.html').write_text('''<!doctype html>

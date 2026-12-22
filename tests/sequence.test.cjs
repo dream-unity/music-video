@@ -288,9 +288,9 @@ test('a stalled image request expires without creating overlapping transfers',()
   s.arrive();assert.match(s.current,/2706\.avif$/);
 });
 
-const outgoing='e01fb26f3e11';
+const outgoing='c5edf6a42778';
 const legacy24='9a76a60ea801';
-const retired=[outgoing,'b2fa161b098f','5205d83962ea',legacy24];
+const retired=[outgoing,'e01fb26f3e11','b2fa161b098f','5205d83962ea',legacy24];
 const active=root.split('/film/')[1].split('/')[0];
 const base=path.join(__dirname,'..');
 const worker=path.join(base,'continuity.js');
@@ -309,7 +309,7 @@ test('native playlists select the current cut and older players get their requir
       const playlist=asset(old,size,'index.m3u8').toString();
       assert.ok(playlist.includes('../../'+active+'/'+size+'/start.mp4'));
       assert.equal(playlist.split('../../'+active+'/'+size+'/').length-1,48);
-      if(old!==outgoing && (size==='flow' || size==='lean'))continue;
+      if(!retired.slice(0,2).includes(old) && (size==='flow' || size==='lean'))continue;
       for(const part of ['00','01','02','03','04'].slice(0,old===outgoing?5:2)) {
         const bytes=asset(active,size,part+'.m4s');
         const expected=old===legacy24 ? Buffer.concat([asset(active,size,'start.mp4'),bytes]) : bytes;

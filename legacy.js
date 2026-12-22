@@ -29,7 +29,7 @@
       return;
     }
     if (!film.src || (tap && film.error)) {
-      film.src = '/music-video/stream/true-nature-c5edf6a42778.mp4';
+      film.src = '/music-video/stream/true-nature-7986d01885e0.mp4';
     }
     if (film.error || film.seeking) return;
     const gap = song.currentTime - film.currentTime;
